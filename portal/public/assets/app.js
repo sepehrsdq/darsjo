@@ -202,10 +202,35 @@
     $('#auth-view').classList.add('hidden');
     $('#app-view').classList.remove('hidden');
     applyUser();
+    applyDeepLink();
     const page = (location.hash || '').replace(/^#/, '');
     const target = ['files', 'media', 'sessions', 'profile', 'overview', 'users', 'backups'].includes(page) ? page : 'files';
     setPage(target, true);
     if (state.user.role === 'admin') loadOwners();
+  }
+
+  // The LMS links straight into a lesson folder, e.g.
+  //   /?path=/سوم الف-ریاضی          (teacher: own home)
+  //   /?owner=teacher1&path=/سوم الف-ریاضی   (admin)
+  // Without this the teacher always landed on the home folder and uploaded the
+  // same files again for every session.
+  function applyDeepLink() {
+    let params;
+    try {
+      params = new URLSearchParams(location.search);
+    } catch {
+      return;
+    }
+    const owner = String(params.get('owner') || '').trim().toLowerCase();
+    if (owner && state.user && state.user.role === 'admin') state.files.owner = owner;
+
+    const raw = String(params.get('path') || '').trim();
+    if (!raw) return;
+    const segments = raw
+      .replace(/\\/g, '/')
+      .split('/')
+      .filter((seg) => seg && seg !== '.' && seg !== '..');
+    state.files.path = segments.length ? `/${segments.join('/')}` : '/';
   }
 
   function applyUser() {
@@ -1059,6 +1084,7 @@
         watch.href = item.playbackUrl;
         watch.target = '_blank';
         watch.rel = 'noopener noreferrer';
+        watch.title = 'اسلایدها، دست‌نویس وایت‌برد و صدا';
         watch.textContent = 'تماشا';
         actions.appendChild(watch);
       }
@@ -1066,7 +1092,8 @@
         const download = document.createElement('a');
         download.className = 'btn';
         download.href = item.downloadUrl;
-        download.textContent = 'دانلود';
+        download.title = 'فایل صدا و تصویر، بدون اسلاید و وایت‌برد';
+        download.textContent = 'دانلود صدا/تصویر';
         actions.appendChild(download);
       }
       if (!actions.childElementCount) {

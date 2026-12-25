@@ -51,6 +51,8 @@ export interface Offering {
   schedule: ScheduleSlot[];
   filesPath: string;
   meetingsUrl: string;
+  /** Deep link into the file panel's lesson folder (empty for students). */
+  filesUrl?: string;
   studentCount: number;
   recordingCount: number;
   isRunning?: boolean;
@@ -68,9 +70,42 @@ export interface Recording {
   sessionId?: number | null;
   name: string;
   playback_url: string;
+  downloadUrl?: string;
   duration_seconds: number;
   duration: string;
   published_at: string | null;
+}
+
+/** A file of the lesson folder, as the LMS sees it read-only. */
+export interface MaterialFile {
+  name: string;
+  folder: string;
+  path: string;
+  size: number;
+  sizeLabel: string;
+  kind: string;
+  url: string;
+}
+
+export interface MaterialRecording {
+  id: number;
+  name: string;
+  sessionNumber: number | null;
+  sessionNumberLabel: string;
+  publishedAt: string | null;
+  duration: string;
+  playbackUrl: string;
+  downloadUrl: string;
+}
+
+export interface MaterialsPayload {
+  offeringTitle: string;
+  className: string;
+  teacherName: string;
+  files: MaterialFile[];
+  recordings: MaterialRecording[];
+  fileCount: number;
+  recordingCount: number;
 }
 
 export interface Session {

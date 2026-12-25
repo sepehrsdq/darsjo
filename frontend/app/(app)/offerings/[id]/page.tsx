@@ -6,10 +6,14 @@ import {
   ArrowRight,
   CalendarDots,
   Clock,
+  DownloadSimple,
+  File,
   FilmSlate,
   FolderOpen,
+  FolderSimple,
   Hourglass,
   LinkSimple,
+  Microphone,
   PlayCircle,
   Plus,
   StopCircle,
@@ -36,7 +40,7 @@ import {
   toEnglishDigits,
   toPersianDigits,
 } from "@/lib/format";
-import type { Offering, Session, SessionInfo } from "@/lib/types";
+import type { MaterialsPayload, Offering, Recording, Session, SessionInfo } from "@/lib/types";
 import { useAsync } from "@/lib/useAsync";
 
 // A recording is processed by BBB after the class ends; keep the session (and
@@ -59,11 +63,29 @@ export default function OfferingPage() {
   const [newNumber, setNewNumber] = useState("");
   const [newTitle, setNewTitle] = useState("");
   const [creating, setCreating] = useState(false);
+  const [starting, setStarting] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [activeAction, setActiveAction] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<Session | null>(null);
+  const [confirmRecording, setConfirmRecording] = useState<Recording | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [linkOpen, setLinkOpen] = useState(false);
+  const [materials, setMaterials] = useState<MaterialsPayload | null>(null);
+
+  async function loadMaterials() {
+    try {
+      const data = await apiGet<MaterialsPayload>(`/offerings/${id}/materials`);
+      setMaterials(data);
+    } catch {
+      /* the folder may not exist yet; the panel simply stays empty */
+    }
+  }
+
+  useEffect(() => {
+    if (!offering) return;
+    loadMaterials();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [offering?.id, offering?.recordingCount]);
 
   // BigBlueButton appends `?reason=...` (often with an English sentence) to the
   // logout URL. Drop it so the address bar stays clean and the browser back
@@ -141,6 +163,22 @@ export default function OfferingPage() {
     }
   }
 
+  async function startNow() {
+    if (!offering || starting) return;
+    setStarting(true);
+    try {
+      // The server creates the next numbered session on the spot, so the
+      // teacher never has to build one before every class.
+      const result = await apiPost<{ joinUrl: string; recordingAllowed?: boolean }>(
+        `/offerings/${offering.id}/start`,
+      );
+      window.location.assign(result.joinUrl);
+    } catch (error) {
+      push(error instanceof Error ? error.message : "شروع کلاس ممکن نشد", "error");
+      setStarting(false);
+    }
+  }
+
   async function joinSession(row: Session) {
     const key = `join-${row.id}`;
     if (activeAction) return;
@@ -206,6 +244,22 @@ export default function OfferingPage() {
     }
   }
 
+  async function removeRecording() {
+    if (!confirmRecording || deleting) return;
+    setDeleting(true);
+    try {
+      await apiDelete(`/recordings/${confirmRecording.id}`);
+      setConfirmRecording(null);
+      push("ضبط از فهرست درس حذف شد.", "success");
+      reload();
+      loadMaterials();
+    } catch (error) {
+      push(error instanceof Error ? error.message : "حذف ضبط ناموفق بود", "error");
+    } finally {
+      setDeleting(false);
+    }
+  }
+
   const statusTone: Record<Session["status"], string> = {
     planned: "bg-brand-50 text-brand-800",
     running: "bg-emerald-50 text-emerald-700",
@@ -261,7 +315,13 @@ export default function OfferingPage() {
 
           <div className="flex flex-wrap items-center gap-2">
             {isTeacher && (
-              <button type="button" onClick={openCreate} className="btn-primary">
+              <button type="button" onClick={startNow} disabled={starting} className="btn-primary">
+                <PlayCircle size={18} weight="fill" aria-hidden="true" />
+                {starting ? "در حال باز کردن…" : offering.isRunning ? "ورود به کلاس" : "شروع کلاس"}
+              </button>
+            )}
+            {isTeacher && (
+              <button type="button" onClick={openCreate} className="btn-ghost">
                 <Plus size={18} aria-hidden="true" />
                 جلسهٔ جدید
               </button>
@@ -272,15 +332,12 @@ export default function OfferingPage() {
                 لینک کلاس
               </button>
             )}
-            <a
-              href={`https://files.example.ir/?path=${encodeURIComponent(offering.filesPath)}`}
-              target="_blank"
-              rel="noreferrer"
-              className="btn-ghost"
-            >
-              <FolderOpen size={18} aria-hidden="true" />
-              فایل‌های درس
-            </a>
+            {offering.filesUrl ? (
+              <a href={offering.filesUrl} target="_blank" rel="noreferrer" className="btn-ghost">
+                <FolderOpen size={18} aria-hidden="true" />
+                فایل‌های درس
+              </a>
+            ) : null}
             {role === "admin" && (
               <p className="basis-full text-[11.5px] leading-6 text-ink-muted">
                 مدیر کلاس را شروع نمی‌کند؛ اما لینک ثابت درس را می‌بیند و می‌تواند وارد کلاس در حال برگزاری شود.
@@ -306,6 +363,9 @@ export default function OfferingPage() {
               <p className="mt-1 text-[11px] leading-5 text-ink-muted/90">
                 ضبط هر جلسه بعد از پردازش بیگ‌بلو (چند دقیقه پس از پایان) خودکار در همین فهرست می‌آید.
               </p>
+              <p className="mt-0.5 text-[11px] leading-5 text-ink-muted/90">
+                «تماشا» اسلاید و دست‌نویس وایت‌برد را همراه صدا نشان می‌دهد؛ «دانلود» فقط فایل صدا و تصویر است.
+              </p>
             </div>
             {role !== "student" && (
               <button
@@ -323,17 +383,17 @@ export default function OfferingPage() {
           {sessions.length === 0 ? (
             <EmptyState
               icon={<CalendarDots size={28} />}
-              title="هنوز جلسه‌ای ساخته نشده"
+              title="هنوز کلاسی برگزار نشده"
               description={
                 isTeacher
-                  ? "اول شماره و عنوان جلسه را بساز؛ بعد اتاق همان جلسه را شروع کن."
-                  : "معلم هنوز جلسه‌ای برای این درس نساخته است."
+                  ? "با «شروع کلاس» جلسهٔ ۱ خودکار ساخته می‌شود؛ شماره و عنوان جلسه‌های بعدی هم خودکار جلو می‌رود."
+                  : "معلم هنوز کلاسی برای این درس شروع نکرده است."
               }
               action={
                 isTeacher ? (
-                  <button type="button" onClick={openCreate} className="btn-soft">
-                    <Plus size={17} aria-hidden="true" />
-                    ساخت اولین جلسه
+                  <button type="button" onClick={startNow} disabled={starting} className="btn-primary">
+                    <PlayCircle size={17} weight="fill" aria-hidden="true" />
+                    {starting ? "در حال باز کردن…" : "شروع کلاس"}
                   </button>
                 ) : undefined
               }
@@ -495,15 +555,38 @@ export default function OfferingPage() {
                                 {formatDateTime(recording.published_at)} · {recording.duration}
                               </p>
                             </div>
-                            <a
-                              href={recording.playback_url}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="btn-soft px-3 py-1.5 text-[11.5px]"
-                            >
-                              <PlayCircle size={15} aria-hidden="true" />
-                              تماشا
-                            </a>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <a
+                                href={recording.playback_url}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="btn-soft px-3 py-1.5 text-[11.5px]"
+                                title="اسلایدها، دست‌نویس وایت‌برد و صدا"
+                              >
+                                <PlayCircle size={15} aria-hidden="true" />
+                                تماشا
+                              </a>
+                              {recording.downloadUrl && (
+                                <a
+                                  href={recording.downloadUrl}
+                                  className="btn-ghost px-2.5 py-1.5 text-[11px]"
+                                  title="فایل صدا و تصویر، بدون اسلاید"
+                                >
+                                  <DownloadSimple size={15} aria-hidden="true" />
+                                  دانلود
+                                </a>
+                              )}
+                              {(isTeacher || role === "admin") && (
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmRecording(recording)}
+                                  className="btn-ghost px-2 py-1.5 text-[11.5px] text-danger hover:bg-red-50"
+                                  aria-label={`حذف ضبط ${recording.name || row.label}`}
+                                >
+                                  <Trash size={15} aria-hidden="true" />
+                                </button>
+                              )}
+                            </div>
                           </li>
                         ))}
                       </ul>
@@ -536,6 +619,74 @@ export default function OfferingPage() {
           )}
         </section>
       </div>
+
+      <section className="card p-5" id="lesson-files">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="flex items-center gap-2 text-[15px] font-semibold text-ink">
+              <FolderSimple size={19} className="text-brand-600" aria-hidden="true" />
+              فایل‌های درس
+            </h2>
+            <p className="mt-0.5 text-[11.5px] text-ink-muted">
+              همین پوشه برای همهٔ جلسه‌های سال استفاده می‌شود؛ یک‌بار بارگذاری، همیشه در دسترس.
+            </p>
+          </div>
+          <span className="chip bg-brand-50 text-brand-800">{num(materials?.fileCount ?? 0)} فایل</span>
+        </div>
+
+        {materials && materials.files.length > 0 ? (
+          <ul className="grid gap-1.5 sm:grid-cols-2">
+            {materials.files.map((file) => (
+              <li
+                key={file.path}
+                className="flex items-center justify-between gap-2 rounded-xl border border-[color:var(--line)] px-3 py-2"
+              >
+                <div className="flex min-w-0 items-center gap-2">
+                  <File size={16} className="shrink-0 text-brand-600" aria-hidden="true" />
+                  <div className="min-w-0">
+                    <p className="truncate text-[12.5px] text-ink">{file.name}</p>
+                    <p className="truncate text-[10.5px] text-ink-muted">
+                      {file.folder ? `${file.folder} · ` : ""}
+                      {file.sizeLabel}
+                    </p>
+                  </div>
+                </div>
+                <a
+                  href={file.url}
+                  className="btn-soft shrink-0 px-2.5 py-1 text-[11px]"
+                  title="دانلود فایل"
+                >
+                  <DownloadSimple size={14} aria-hidden="true" />
+                </a>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="rounded-xl bg-brand-50/60 px-4 py-3 text-[12.5px] text-ink-muted">
+            {role === "student"
+              ? "معلم هنوز فایلی برای این درس نگذاشته است."
+              : "پوشهٔ این درس خالی است. از «فایل‌های درس» فایل را بارگذاری کنید؛ برای جلسه‌های بعد دوباره لازم نیست."}
+          </p>
+        )}
+
+        {offering.filesUrl ? (
+          <a
+            href={offering.filesUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="btn-ghost mt-3 px-3 py-1.5 text-[12px]"
+          >
+            <FolderOpen size={16} aria-hidden="true" />
+            {role === "admin" ? "مدیریت فایل‌های این درس" : "بارگذاری و مدیریت فایل‌ها"}
+          </a>
+        ) : null}
+
+        <p className="mt-3 flex items-start gap-1.5 text-[11px] leading-5 text-ink-muted">
+          <Microphone size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
+          برای دادن میکروفون به یک دانش‌آموز، در فهرست کاربران بیگ‌بلو روی میکروفون همان نفر بزنید؛ کلاس با
+          میکروفون بسته شروع می‌شود ولی قفل نیست.
+        </p>
+      </section>
 
       {role !== "student" && offering.students && (
         <section className="card p-5">
@@ -616,8 +767,7 @@ export default function OfferingPage() {
         onClose={() => (deleting ? null : setConfirmDelete(null))}
         title="حذف جلسه"
         size="sm"
-      >
-        <p className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-3 text-[12.5px] leading-6 text-red-800">
+      >        <p className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-3 text-[12.5px] leading-6 text-red-800">
           جلسهٔ «{confirmDelete?.label}» حذف می‌شود. جلسهٔ دارای ضبط یا در حال برگزاری قابل حذف نیست؛ جلسهٔ تازه‌پایان‌یافته هم تا دو ساعت برای پردازش ضبط نگه داشته می‌شود.
         </p>
         <div className="mt-4 flex justify-end gap-2">
@@ -626,6 +776,26 @@ export default function OfferingPage() {
           </button>
           <button type="button" onClick={removeSession} disabled={deleting} className="btn-danger">
             <Trash size={16} /> {deleting ? "در حال حذف…" : "حذف جلسه"}
+          </button>
+        </div>
+      </Modal>
+
+      <Modal
+        open={confirmRecording !== null}
+        onClose={() => (deleting ? null : setConfirmRecording(null))}
+        title="حذف ضبط از فهرست"
+        size="sm"
+      >
+        <p className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-3 text-[12.5px] leading-6 text-amber-900">
+          ضبط «{confirmRecording?.name || "این جلسه"}» از فهرست درس و سامانهٔ فایل حذف می‌شود. فایل اصلی در
+          بیگ‌بلو تا پایان مدت نگه‌داری (۱۲۰ روز) می‌ماند و بعد خودکار پاک می‌شود؛ حذف از اینجا برگشت‌پذیر نیست.
+        </p>
+        <div className="mt-4 flex justify-end gap-2">
+          <button type="button" onClick={() => setConfirmRecording(null)} disabled={deleting} className="btn-ghost">
+            انصراف
+          </button>
+          <button type="button" onClick={removeRecording} disabled={deleting} className="btn-danger">
+            <Trash size={16} /> {deleting ? "در حال حذف…" : "حذف ضبط"}
           </button>
         </div>
       </Modal>

@@ -5,8 +5,12 @@ import {
   ArrowClockwise,
   ArrowLeft,
   Clock,
+  DownloadSimple,
+  File,
+  FolderSimple,
   Hourglass,
   LinkBreak,
+  PlayCircle,
   SealCheck,
   WarningCircle,
 } from "@phosphor-icons/react";
@@ -17,7 +21,7 @@ import { BrandMark } from "@/components/Brand";
 import { CreditFooter } from "@/components/CreditFooter";
 import { ApiError, apiGet, apiPost } from "@/lib/api";
 import { num } from "@/lib/format";
-import type { GuestSessionInfo } from "@/lib/types";
+import type { GuestSessionInfo, MaterialsPayload } from "@/lib/types";
 
 const NAME_STORAGE = "darsjo.guest.name";
 
@@ -32,6 +36,8 @@ export default function GuestJoinPage() {
   const [lastName, setLastName] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
   const [joining, setJoining] = useState(false);
+  const [materials, setMaterials] = useState<MaterialsPayload | null>(null);
+  const [showMaterials, setShowMaterials] = useState(false);
 
   function loadInfo() {
     setLoading(true);
@@ -89,6 +95,22 @@ export default function GuestJoinPage() {
     document.title = `ورود به ${info.offeringTitle} — ${info.school}`;
   }, [info]);
 
+  // The lesson folder and its recordings are reachable with the same permanent
+  // link, before or after the class; a pupil can study without an account.
+  useEffect(() => {
+    let alive = true;
+    apiGet<MaterialsPayload>(`/guest/${token}/materials`)
+      .then((data) => {
+        if (alive) setMaterials(data);
+      })
+      .catch(() => {
+        /* no folder yet: the section stays hidden */
+      });
+    return () => {
+      alive = false;
+    };
+  }, [token]);
+
   useEffect(() => {
     try {
       const saved = JSON.parse(window.localStorage.getItem(NAME_STORAGE) || "null");
@@ -133,6 +155,7 @@ export default function GuestJoinPage() {
 
   const accent = info?.subjectColor || "#0d9488";
   const running = Boolean(info?.running);
+  const materialCount = (materials?.fileCount ?? 0) + (materials?.recordingCount ?? 0);
 
   return (
     <main className="relative flex min-h-dvh flex-col items-center justify-center px-4 py-8">
@@ -301,6 +324,93 @@ export default function GuestJoinPage() {
             </>
           )}
         </div>
+
+        {materialCount > 0 && (
+          <div className="card mt-3 overflow-hidden">
+            <button
+              type="button"
+              onClick={() => setShowMaterials((value) => !value)}
+              aria-expanded={showMaterials}
+              className="flex w-full items-center justify-between gap-2 px-4 py-3 text-right"
+            >
+              <span className="flex items-center gap-2 text-[13px] font-semibold text-ink">
+                <FolderSimple size={18} className="text-brand-600" aria-hidden="true" />
+                فایل‌های درس و ضبط‌ها
+              </span>
+              <span className="flex items-center gap-2">
+                <span className="chip bg-brand-50 text-brand-800">{num(materialCount)} مورد</span>
+                <span className="text-[11px] text-ink-muted">{showMaterials ? "بستن" : "نمایش"}</span>
+              </span>
+            </button>
+
+            {showMaterials && (
+              <div className="space-y-3 border-t border-dashed border-[color:var(--line)] px-4 py-3">
+                {materials && materials.files.length > 0 && (
+                  <div>
+                    <p className="mb-1.5 text-[11px] font-semibold text-ink-soft">فایل‌های درس</p>
+                    <ul className="space-y-1.5">
+                      {materials.files.map((file) => (
+                        <li
+                          key={file.path}
+                          className="flex items-center justify-between gap-2 rounded-xl border border-[color:var(--line)] px-2.5 py-2"
+                        >
+                          <div className="flex min-w-0 items-center gap-2">
+                            <File size={15} className="shrink-0 text-brand-600" aria-hidden="true" />
+                            <div className="min-w-0">
+                              <p className="truncate text-[12px] text-ink">{file.name}</p>
+                              <p className="truncate text-[10.5px] text-ink-muted">
+                                {file.folder ? `${file.folder} · ` : ""}
+                                {file.sizeLabel}
+                              </p>
+                            </div>
+                          </div>
+                          <a
+                            href={file.url}
+                            className="btn-soft shrink-0 px-2 py-1 text-[10.5px]"
+                            aria-label={`دانلود ${file.name}`}
+                          >
+                            <DownloadSimple size={14} aria-hidden="true" />
+                          </a>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                {materials && materials.recordings.length > 0 && (
+                  <div>
+                    <p className="mb-1.5 text-[11px] font-semibold text-ink-soft">ضبط جلسه‌ها</p>
+                    <ul className="space-y-1.5">
+                      {materials.recordings.map((recording) => (
+                        <li
+                          key={recording.id}
+                          className="flex items-center justify-between gap-2 rounded-xl bg-amber-50/60 px-2.5 py-2"
+                        >
+                          <div className="min-w-0">
+                            <p className="truncate text-[12px] text-ink">{recording.name}</p>
+                            <p className="text-[10.5px] text-ink-muted">{recording.duration}</p>
+                          </div>
+                          <a
+                            href={recording.playbackUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="btn-soft shrink-0 px-2.5 py-1 text-[10.5px]"
+                          >
+                            <PlayCircle size={14} aria-hidden="true" />
+                            تماشا
+                          </a>
+                        </li>
+                      ))}
+                    </ul>
+                    <p className="mt-1.5 text-[10px] leading-5 text-ink-muted">
+                      تماشا، اسلاید و وایت‌برد را همراه صدا نشان می‌دهد.
+                    </p>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
 
         <p className="mt-4 text-center text-[10.5px] leading-5 text-ink-muted">
           {info && !loading ? (
