@@ -5,10 +5,25 @@ from django.http import JsonResponse
 from django.urls import include, path
 
 
+DEMO_FILES_PLACEHOLDER = "https://files.example.ir"
+
+
+def demo_files_url():
+    """Public URL of the demo file panel, or "" when it is not configured."""
+    if not settings.DEMO_MODE:
+        return ""
+    base = str(getattr(settings, "FILES_PUBLIC_URL", "") or "").rstrip("/")
+    if not base or base == DEMO_FILES_PLACEHOLDER:
+        return ""
+    return base
+
+
 def health(_request):
-    return JsonResponse(
-        {"ok": True, "service": "darsjo-api", "version": "1.0.0", "demo": settings.DEMO_MODE}
-    )
+    payload = {"ok": True, "service": "darsjo-api", "version": "1.0.0", "demo": settings.DEMO_MODE}
+    files_url = demo_files_url()
+    if files_url:
+        payload["filesUrl"] = files_url
+    return JsonResponse(payload)
 
 
 urlpatterns = [

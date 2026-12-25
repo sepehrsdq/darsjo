@@ -18,6 +18,8 @@ const { httpError } = files;
 
 const app = express();
 const PORT = Number(process.env.PORT || 8090);
+const HOST = process.env.HOST || '127.0.0.1';
+const DEMO_MODE = ['1', 'true', 'yes'].includes(String(process.env.DEMO_MODE || '').toLowerCase());
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const UPLOAD_TMP = process.env.UPLOAD_TMP || path.join(os.tmpdir(), 'darsjo-uploads');
 const MAX_UPLOAD = Number(process.env.MAX_UPLOAD_BYTES || 10 * 1024 * 1024 * 1024);
@@ -158,7 +160,13 @@ function human(bytes) {
 /*  auth                                                               */
 /* ------------------------------------------------------------------ */
 app.get('/api/health', (req, res) => {
-  res.json({ ok: true, name: 'darsjo-portal', version: '2.0.0', time: new Date().toISOString() });
+  res.json({
+    ok: true,
+    name: 'darsjo-portal',
+    version: '2.0.0',
+    demo: DEMO_MODE,
+    time: new Date().toISOString(),
+  });
 });
 
 app.get('/api/auth/captcha', ah(async (req, res) => {
@@ -179,10 +187,12 @@ app.post('/api/auth/login', ah(async (req, res) => {
   const { username, password, captchaId, captchaAnswer } = req.body || {};
   if (!username || !password) return res.status(400).json({ error: 'نام کاربری و رمز عبور لازم است', captcha: true });
 
-  const captchaOk = await captcha.verify(captchaId, captchaAnswer);
-  if (!captchaOk) {
-    await audit(null, 'login_bad_captcha', { username: String(username).slice(0, 32) }, ip);
-    return res.status(400).json({ error: 'کد امنیتی نادرست یا منقضی شده است. کد جدید بگیرید.', captcha: true });
+  if (!DEMO_MODE) {
+    const captchaOk = await captcha.verify(captchaId, captchaAnswer);
+    if (!captchaOk) {
+      await audit(null, 'login_bad_captcha', { username: String(username).slice(0, 32) }, ip);
+      return res.status(400).json({ error: 'کد امنیتی نادرست یا منقضی شده است. کد جدید بگیرید.', captcha: true });
+    }
   }
 
   const { rows } = await query('SELECT * FROM users WHERE lower(username) = lower($1) LIMIT 1', [String(username).trim()]);
@@ -644,6 +654,7 @@ app.get('/api/admin/backups', sec.requireAdmin, ah(async (req, res) => {
 }));
 
 app.post('/api/admin/backups/run', sec.requireAdmin, ah(async (req, res) => {
+  if (DEMO_MODE) return res.status(400).json({ error: 'پشتیبان‌گیری در نسخهٔ نمایشی فعال نیست.' });
   const kind = String((req.body && req.body.kind) || '');
   const run = await backup.startBackup({ kind, mode: 'manual', userId: req.user.id });
   await audit(req.user.id, 'backup_start', { kind, mode: 'manual' }, sec.clientIp(req));
@@ -789,8 +800,8 @@ async function start() {
     query("DELETE FROM sessions WHERE expires_at < now() - interval '7 days'").catch(() => {});
   }, 60 * 60 * 1000).unref();
 
-  app.listen(PORT, '127.0.0.1', () => {
-    console.log(`[darsjo-portal] listening on 127.0.0.1:${PORT}`);
+  app.listen(PORT, HOST, () => {
+    console.log(`[darsjo-portal] listening on ${HOST}:${PORT}`);
     console.log(`[darsjo-portal] files root: ${files.ROOT}`);
   });
 }

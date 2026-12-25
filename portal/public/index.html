@@ -13,6 +13,8 @@
 </head>
 <body>
 
+<div id="demo-pill" class="demo-pill hidden" role="note">نسخهٔ نمایشی سامانهٔ فایل — همهٔ داده‌ها ساختگی‌اند و هر دیپلوی از نو ساخته می‌شود.</div>
+
 <!-- ================================================================== -->
 <!--  AUTH                                                               -->
 <!-- ================================================================== -->
@@ -115,7 +117,23 @@
           <span class="caps hidden" id="caps-warn">Caps Lock روشن است</span>
         </label>
 
-        <label class="field">
+        <div class="demo-box hidden" id="demo-box">
+          <div class="demo-box-head">
+            <span>ورود سریع به نسخهٔ نمایشی</span>
+            <span class="demo-chip">دمو</span>
+          </div>
+          <button type="button" class="demo-cred" data-user="admin" data-pass="Admin@1405pass">
+            <span>مدیر</span>
+            <code dir="ltr">admin / Admin@1405pass</code>
+          </button>
+          <button type="button" class="demo-cred" data-user="teacher1" data-pass="Teacher@1405">
+            <span>معلم</span>
+            <code dir="ltr">teacher1 / Teacher@1405</code>
+          </button>
+          <p>در دمو کد امنیتی لازم نیست؛ روی یکی از ردیف‌ها بزن تا نام کاربری و رمز پر شود.</p>
+        </div>
+
+        <label class="field" id="captcha-field">
           <span>کد امنیتی</span>
           <div class="captcha-row">
             <div class="input-wrap captcha-input">
@@ -144,8 +162,8 @@
     </div>
     <div class="auth-foot">
       <div class="auth-version">سامانهٔ اداری فایل — نسخهٔ ۲.۰</div>
-      <a class="credit" href="https://github.com/darsjo" target="_blank" rel="noopener noreferrer" dir="ltr" aria-label="Made with love by darsjo — GitHub">
-        <span class="credit-copy">Made with <span class="credit-heart" aria-hidden="true">❤</span> by <span class="credit-name">darsjo</span><span class="credit-caret" aria-hidden="true"></span></span>
+      <a class="credit" href="https://github.com/sepehrsdq" target="_blank" rel="noopener noreferrer" dir="ltr" aria-label="Made with love by sepehrsdq — GitHub">
+        <span class="credit-copy">Made with <span class="credit-heart" aria-hidden="true">❤</span> by <span class="credit-name">sepehrsdq</span><span class="credit-caret" aria-hidden="true"></span></span>
       </a>
     </div>
   </main>
@@ -205,8 +223,8 @@
       </button>
     </nav>
 
-    <a class="credit credit-dark" href="https://github.com/darsjo" target="_blank" rel="noopener noreferrer" dir="ltr" aria-label="Made with love by darsjo — GitHub">
-      <span class="credit-copy">Made with <span class="credit-heart" aria-hidden="true">❤</span> by <span class="credit-name">darsjo</span><span class="credit-caret" aria-hidden="true"></span></span>
+    <a class="credit credit-dark" href="https://github.com/sepehrsdq" target="_blank" rel="noopener noreferrer" dir="ltr" aria-label="Made with love by sepehrsdq — GitHub">
+      <span class="credit-copy">Made with <span class="credit-heart" aria-hidden="true">❤</span> by <span class="credit-name">sepehrsdq</span><span class="credit-caret" aria-hidden="true"></span></span>
     </a>
 
     <div class="storage-card">

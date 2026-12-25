@@ -97,13 +97,15 @@ class OfferingSerializer(serializers.ModelSerializer):
         per-lesson folder, the link opens their home folder instead of an empty
         path.
         """
-        if settings.DEMO_MODE:
+        base = str(getattr(settings, "FILES_PUBLIC_URL", "") or "").rstrip("/")
+        # In the demo the real file panel lives on its own service/domain; when
+        # it is not wired up, fall back to the bundled mock page.
+        if settings.DEMO_MODE and (not base or base == "https://files.example.ir"):
             params = [f"owner={quote(obj.teacher.username)}"]
             folder = _lesson_folder(obj)
             if folder:
                 params.append(f"path={quote(folder)}")
             return f"/demo/files?{'&'.join(params)}"
-        base = str(getattr(settings, "FILES_PUBLIC_URL", "") or "").rstrip("/")
         if not base:
             return ""
         request = self.context.get("request")

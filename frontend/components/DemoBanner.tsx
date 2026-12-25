@@ -11,13 +11,16 @@ import { useEffect, useState } from "react";
  */
 export function DemoBanner() {
   const [demo, setDemo] = useState(false);
+  const [filesUrl, setFilesUrl] = useState("");
 
   useEffect(() => {
     let alive = true;
     fetch("/api/health/", { cache: "no-store" })
       .then((res) => (res.ok ? res.json() : null))
       .then((body) => {
-        if (alive && body && body.demo) setDemo(true);
+        if (!alive || !body || !body.demo) return;
+        setDemo(true);
+        if (typeof body.filesUrl === "string") setFilesUrl(body.filesUrl);
       })
       .catch(() => {
         /* offline or API down: nothing to show */
@@ -46,12 +49,23 @@ export function DemoBanner() {
         <span aria-hidden="true" className="text-amber-500">
           ·
         </span>
-        <Link
-          href="/demo/files"
-          className="font-semibold text-amber-900 underline decoration-amber-500/60 underline-offset-2 hover:decoration-amber-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
-        >
-          پنل فایل نمونه
-        </Link>
+        {filesUrl ? (
+          <a
+            href={filesUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="font-semibold text-amber-900 underline decoration-amber-500/60 underline-offset-2 hover:decoration-amber-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
+          >
+            سامانهٔ فایل
+          </a>
+        ) : (
+          <Link
+            href="/demo/files"
+            className="font-semibold text-amber-900 underline decoration-amber-500/60 underline-offset-2 hover:decoration-amber-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
+          >
+            پنل فایل نمونه
+          </Link>
+        )}
       </p>
     </div>
   );

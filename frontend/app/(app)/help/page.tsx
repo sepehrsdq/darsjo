@@ -416,23 +416,28 @@ function MiniScene({ kind, tone }: { kind: SceneKind; tone: string }) {
 export default function HelpPage() {
   const { data: session, loading } = useAsync<SessionInfo>(() => apiGet("/auth/me"));
   const role: Role = session?.user.role || "student";
-  const [demo, setDemo] = useState(false);
+  // null = not the demo; "" = demo without a file portal; otherwise its URL.
+  const [demoFilesUrl, setDemoFilesUrl] = useState<string | null>(null);
   useEffect(() => {
     let alive = true;
     fetch("/api/health/", { cache: "no-store" })
       .then((res) => (res.ok ? res.json() : null))
       .then((body) => {
-        if (alive && body && body.demo) setDemo(true);
+        if (!alive || !body || !body.demo) return;
+        setDemoFilesUrl(typeof body.filesUrl === "string" ? body.filesUrl : "");
       })
       .catch(() => {});
     return () => {
       alive = false;
     };
   }, []);
-  // The file panel is a separate service and is not part of the demo.
-  const tasks = (tasksByRole[role] || []).filter(
-    (task) => !(demo && task.href?.startsWith("http")),
-  );
+  const tasks = (tasksByRole[role] || []).flatMap((task) => {
+    if (demoFilesUrl === null || !task.href?.startsWith("http")) return [task];
+    // The real file panel is a separate service; link to the demo portal when
+    // configured, otherwise drop the card instead of pointing at example.ir.
+    if (!demoFilesUrl) return [];
+    return [{ ...task, href: `${demoFilesUrl.replace(/\/+$/, "")}/`, cta: "سامانهٔ فایل" }];
+  });
 
   return (
     <div>

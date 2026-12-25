@@ -3,6 +3,7 @@
 سامانهٔ کلاس آنلاین مدرسه با BigBlueButton و یک پنل فایل برای معلم‌ها. اینجا نسخهٔ عمومی و تمیزشدهٔ پروژه است — دامنه‌ها و اسم مدرسه با مقادیر نمونه عوض شده و داده‌ها فیک هستند.
 
 **دموی زنده:** https://darsjo.qqsp.ir — نسخهٔ نمایشی با دادهٔ ساختگی و بدون BigBlueButton واقعی.
+سامانهٔ فایل هم جدا روی https://files.darsjo.qqsp.ir بالا آمده (Node.js + PostgreSQL، با فایل‌های نمونه).
 `admin / Admin@1405pass` · `teacher1 / Teacher@1405`
 
 ![پیش‌نمایش](docs/screenshots/dashboard.png)
@@ -39,9 +40,9 @@
 
 ## اجرا
 
-PostgreSQL و BBB به‌عنوان سرویس بیرونی لازم است؛ آدرس‌ها با متغیر محیطی داده می‌شود (`config/settings.py`). تست‌ها: `python manage.py test` — پوشهٔ `backend/tests` ۱۴۷ تست دارد.
+PostgreSQL و BBB به‌عنوان سرویس بیرونی لازم است؛ آدرس‌ها با متغیر محیطی داده می‌شود (`config/settings.py`). تست‌ها: `python manage.py test` — پوشهٔ `backend/tests` ۱۵۰ تست دارد.
 
-برای نسخهٔ نمایشی بدون BBB و بدون دیتابیس جدا، `DEMO_MODE=1` را روشن کنید؛ استارت کانتینر خودش `migrate` و `seed_demo --force --demo` را اجرا می‌کند و کلاس‌ها به صفحهٔ نمونهٔ `/demo/classroom` می‌روند. پنل فایل هم یک صفحهٔ نمونهٔ جدا در `/demo/files` دارد (بدون اتصال به سرویس واقعی و FTP). جزئیات در [`docs/railway.md`](docs/railway.md).
+برای نسخهٔ نمایشی بدون BBB و بدون دیتابیس جدا برای LMS، `DEMO_MODE=1` را روشن کنید؛ استارت کانتینر خودش `migrate` و `seed_demo --force --demo` را اجرا می‌کند و کلاس‌ها به صفحهٔ نمونهٔ `/demo/classroom` می‌روند. سامانهٔ فایل واقعی هم در پوشهٔ `portal` با `DEMO_MODE=1` روی دیتابیس Postgres خودش اجرا می‌شود (بدون FTP و با دادهٔ نمونه)؛ اگر وصل نباشد، صفحهٔ شبیه‌سازی‌شدهٔ `/demo/files` جای آن را می‌گیرد. جزئیات در [`docs/railway.md`](docs/railway.md).
 
 ## پیش‌نمایش
 

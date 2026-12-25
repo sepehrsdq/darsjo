@@ -108,13 +108,25 @@ class DemoClassFlowTests(TestCase):
         guest = self.client.get(f"/api/guest/{self.offering.guest_token}/materials").json()
         self.assertEqual(guest["recordings"][0]["downloadUrl"], "")
 
-    @override_settings(DEMO_MODE=True)
-    def test_lesson_links_to_the_demo_file_panel(self):
+    @override_settings(DEMO_MODE=True, FILES_PUBLIC_URL="https://files.example.ir")
+    def test_lesson_links_to_the_mock_file_panel_when_no_portal_is_configured(self):
         self.client.force_login(self.teacher)
         body = self.client.get(f"/api/offerings/{self.offering.pk}").json()
         self.assertTrue(body["filesUrl"].startswith("/demo/files?"))
         self.assertIn("owner=teacher1", body["filesUrl"])
         self.assertEqual(body["meetingsUrl"], body["filesUrl"])
+
+    @override_settings(DEMO_MODE=True, FILES_PUBLIC_URL="https://files.darsjo.qqsp.ir")
+    def test_lesson_links_to_the_demo_file_portal_when_configured(self):
+        self.client.force_login(self.teacher)
+        body = self.client.get(f"/api/offerings/{self.offering.pk}").json()
+        self.assertTrue(body["filesUrl"].startswith("https://files.darsjo.qqsp.ir/"))
+        health = self.client.get("/api/health/").json()
+        self.assertEqual(health["filesUrl"], "https://files.darsjo.qqsp.ir")
+
+    @override_settings(DEMO_MODE=True, FILES_PUBLIC_URL="https://files.example.ir")
+    def test_health_has_no_files_url_without_a_real_portal(self):
+        self.assertNotIn("filesUrl", self.client.get("/api/health/").json())
 
     @override_settings(DEMO_MODE=True)
     def test_health_endpoint_announces_the_demo(self):

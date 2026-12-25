@@ -22,6 +22,7 @@
     backupPoll: null,
     busy: false,
   };
+  let DEMO = false;
 
   /* ---------------------------------------------------------------- */
   /*  icons                                                            */
@@ -161,6 +162,7 @@
   let captchaId = '';
 
   async function refreshCaptcha() {
+    if (DEMO) return;
     const box = $('#captcha-box');
     const btn = $('#captcha-refresh');
     box.classList.add('loading');
@@ -194,7 +196,7 @@
     if (pwd) pwd.value = '';
     const err = $('#login-error');
     if (err) err.textContent = '';
-    refreshCaptcha();
+    if (!DEMO) refreshCaptcha();
     setTimeout(() => $('#login-username').focus(), 120);
   }
 
@@ -274,18 +276,18 @@
     const captchaAnswer = $('#login-captcha').value.trim();
 
     if (!username || !password) { err.textContent = 'نام کاربری و رمز عبور را وارد کنید.'; return; }
-    if (!captchaAnswer) { err.textContent = 'کد امنیتی را وارد کنید.'; return; }
-    if (!captchaId) { err.textContent = 'کد امنیتی بارگذاری نشده است. دوباره تلاش کنید.'; await refreshCaptcha(); return; }
+    if (!DEMO) {
+      if (!captchaAnswer) { err.textContent = 'کد امنیتی را وارد کنید.'; return; }
+      if (!captchaId) { err.textContent = 'کد امنیتی بارگذاری نشده است. دوباره تلاش کنید.'; await refreshCaptcha(); return; }
+    }
 
     btn.disabled = true;
     spinner.classList.remove('hidden');
     label.textContent = 'در حال بررسی…';
 
     try {
-      const data = await api('/api/auth/login', {
-        method: 'POST',
-        body: { username, password, captchaId, captchaAnswer },
-      });
+      const payload = DEMO ? { username, password } : { username, password, captchaId, captchaAnswer };
+      const data = await api('/api/auth/login', { method: 'POST', body: payload });
       state.user = data.user;
       state.csrf = data.csrf;
       state.files.owner = '';
@@ -295,7 +297,7 @@
     } catch (ex) {
       err.textContent = ex.message;
       $('#login-password').value = '';
-      await refreshCaptcha();
+      if (!DEMO) await refreshCaptcha();
       shakeCard();
     } finally {
       btn.disabled = false;
@@ -2061,6 +2063,14 @@
     });
     $('#captcha-refresh').addEventListener('click', refreshCaptcha);
     $('#captcha-box').addEventListener('click', refreshCaptcha);
+    $$('.demo-cred').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        $('#login-username').value = btn.dataset.user || '';
+        $('#login-password').value = btn.dataset.pass || '';
+        $('#login-error').textContent = '';
+        $('#login-btn').focus();
+      });
+    });
 
     // nav
     $$('.nav-item').forEach((b) => b.addEventListener('click', () => setPage(b.dataset.page)));
@@ -2162,6 +2172,16 @@
   bind();
 
   (async function boot() {
+    try {
+      const health = await fetch('/api/health', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null));
+      if (health && health.demo) {
+        DEMO = true;
+        document.body.classList.add('demo');
+        $('#demo-pill').classList.remove('hidden');
+        $('#demo-box').classList.remove('hidden');
+        $('#captcha-field').classList.add('hidden');
+      }
+    } catch { /* not a demo or offline */ }
     try {
       const data = await api('/api/auth/me');
       state.user = data.user;

@@ -2,16 +2,25 @@
 
 const { Pool } = require('pg');
 
-const pool = new Pool({
-  host: process.env.PGHOST || '127.0.0.1',
-  port: Number(process.env.PGPORT || 5432),
-  user: process.env.PGUSER || 'darsjo_app',
-  password: process.env.PGPASSWORD || '',
-  database: process.env.PGDATABASE || 'darsjo_portal',
-  max: 10,
-  idleTimeoutMillis: 30_000,
-  connectionTimeoutMillis: 8_000,
-});
+const connectionString = process.env.DATABASE_URL || '';
+
+const pool = connectionString
+  ? new Pool({
+      connectionString,
+      max: 10,
+      idleTimeoutMillis: 30_000,
+      connectionTimeoutMillis: 8_000,
+    })
+  : new Pool({
+      host: process.env.PGHOST || '127.0.0.1',
+      port: Number(process.env.PGPORT || 5432),
+      user: process.env.PGUSER || 'darsjo_app',
+      password: process.env.PGPASSWORD || '',
+      database: process.env.PGDATABASE || 'darsjo_portal',
+      max: 10,
+      idleTimeoutMillis: 30_000,
+      connectionTimeoutMillis: 8_000,
+    });
 
 pool.on('error', (err) => {
   console.error('[pg] idle client error:', err.message);
