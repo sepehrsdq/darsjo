@@ -1,9 +1,9 @@
-﻿# درس‌جو
+# درس‌جو
 
 سامانهٔ کلاس آنلاین مدرسه با BigBlueButton و یک پنل فایل برای معلم‌ها. اینجا نسخهٔ عمومی و تمیزشدهٔ پروژه است — دامنه‌ها و اسم مدرسه با مقادیر نمونه عوض شده و داده‌ها فیک هستند.
 
-**دموی زنده:** https://darsjo.qqsp.ir — نسخهٔ نمایشی با دادهٔ ساختگی و بدون BigBlueButton واقعی.
-سامانهٔ فایل واقعی هم روی https://files.darsjo.qqsp.ir در دسترس است (همان کد `portal`، Node.js + PostgreSQL، با فایل‌های نمونه).
+**Live / دموی زنده:** https://darsjo.qqsp.ir — نسخهٔ نمایشی با دادهٔ ساختگی و بدون BigBlueButton واقعی.
+**سامانهٔ فایل:** https://files.qqsp.ir — همان کد `portal` با Node.js + PostgreSQL و فایل‌های نمونه.
 `admin / Admin@1405pass` · `teacher1 / Teacher@1405`
 
 ![پیش‌نمایش](docs/screenshots/dashboard.png)
@@ -47,3 +47,8 @@ PostgreSQL و BBB به‌عنوان سرویس بیرونی لازم است؛ آ
 ## پیش‌نمایش
 
 برای دیدن محیط بدون نصب، [`docs/preview.html`](docs/preview.html) را در مرورگر باز کنید یا GitHub Pages را روی شاخهٔ main روشن کنید.
+
+## تماس
+
+- گیت‌هاب: [sepehrsdq](https://github.com/sepehrsdq)
+- ایمیل: [sepehrsdq@users.noreply.github.com](mailto:sepehrsdq@users.noreply.github.com)

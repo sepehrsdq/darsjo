@@ -8,6 +8,7 @@ __pycache__/
 .cache/
 *.sqlite3
 *.log
+*.tsbuildinfo
 node_modules/
 .next/
 .env

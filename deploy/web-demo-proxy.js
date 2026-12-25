@@ -4,7 +4,7 @@
  * Tiny reverse proxy inside the web container for the public demo.
  *
  *   darsjo.qqsp.ir  -> Next.js (127.0.0.1:3001)
- *   files.darsjo.qqsp.ir (Cloudflare Worker adds x-darsjo-files: 1)
+ *   files.qqsp.ir (Cloudflare Worker adds x-darsjo-files: 1)
  *                    -> file portal (127.0.0.1:8090)
  *
  * Everything listens behind this single port so the demo needs only the

@@ -116,13 +116,13 @@ class DemoClassFlowTests(TestCase):
         self.assertIn("owner=teacher1", body["filesUrl"])
         self.assertEqual(body["meetingsUrl"], body["filesUrl"])
 
-    @override_settings(DEMO_MODE=True, FILES_PUBLIC_URL="https://files.darsjo.qqsp.ir")
+    @override_settings(DEMO_MODE=True, FILES_PUBLIC_URL="https://files.qqsp.ir")
     def test_lesson_links_to_the_demo_file_portal_when_configured(self):
         self.client.force_login(self.teacher)
         body = self.client.get(f"/api/offerings/{self.offering.pk}").json()
-        self.assertTrue(body["filesUrl"].startswith("https://files.darsjo.qqsp.ir/"))
+        self.assertTrue(body["filesUrl"].startswith("https://files.qqsp.ir/"))
         health = self.client.get("/api/health/").json()
-        self.assertEqual(health["filesUrl"], "https://files.darsjo.qqsp.ir")
+        self.assertEqual(health["filesUrl"], "https://files.qqsp.ir")
 
     @override_settings(DEMO_MODE=True, FILES_PUBLIC_URL="https://files.example.ir")
     def test_health_has_no_files_url_without_a_real_portal(self):

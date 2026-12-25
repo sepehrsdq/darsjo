@@ -5,7 +5,7 @@
 | سرویس | Root Directory | نقش | دامنه |
 |---|---|---|---|
 | `api` | `backend` | Django/DRF، دیتابیس SQLite داخل کانتینر | فقط خصوصی (`*.railway.internal`) |
-| `web` | خالی (ریشهٔ ریپو) | Next.js + سامانهٔ فایل واقعی (`portal`) + PostgreSQL موقت + پروکسی، همه در یک کانتینر | `darsjo.qqsp.ir` و `files.darsjo.qqsp.ir` |
+| `web` | خالی (ریشهٔ ریپو) | Next.js + سامانهٔ فایل واقعی (`portal`) + PostgreSQL موقت + پروکسی، همه در یک کانتینر | `darsjo.qqsp.ir` و `files.qqsp.ir` |
 
 هر دو سرویس را به همین ریپو (شاخهٔ `main`) وصل کن. **حتماً Root Directory هر سرویس را تنظیم کن**؛ اگر خالی بماند Railway از ریشهٔ ریپو با Railpack بیلد می‌گیرد و با خطای «Railpack could not determine how to build the app» شکست می‌خورد. فایل‌های `railway.json` بیلدر Dockerfile را اجباری می‌کنند.
 
@@ -23,7 +23,7 @@
 | `DJANGO_ALLOWED_HOSTS` | `darsjo.qqsp.ir,.up.railway.app,.railway.internal` |
 | `DJANGO_CSRF_TRUSTED_ORIGINS` | `https://darsjo.qqsp.ir,https://*.up.railway.app` |
 | `PUBLIC_BASE_URL` | `https://darsjo.qqsp.ir` |
-| `FILES_PUBLIC_URL` | `https://files.darsjo.qqsp.ir` |
+| `FILES_PUBLIC_URL` | `https://files.qqsp.ir` |
 | `CAPTCHA_ENABLED` | `0` |
 | `PORT` | `8000` |
 | `FILES_ROOT` | `/data/files` |
@@ -32,7 +32,7 @@
 
 - سرویس `api` در استارت خودش `migrate` و `seed_demo --force --demo` را اجرا می‌کند و روی `PORT=8000` گوش می‌دهد. Healthcheck در `railway.json` روی `/api/health` تنظیم شده است. دامنهٔ عمومی برای `api` لازم نیست؛ فقط Private Networking را روشن بگذار.
 - `.railway.internal` را حتماً در `DJANGO_ALLOWED_HOSTS` بگذار: پروکسی Next هنگام rewrite هدر Host را به آدرس داخلی API (`http://<api>.railway.internal:8000`) عوض می‌کند و بدون این مقدار، همهٔ درخواست‌های `/api/*` از بک‌اند `400 Bad Request` می‌گیرند (پازل ورود و تشخیص دمو هم از همین می‌شکند).
-- `FILES_PUBLIC_URL` باعث می‌شود دکمهٔ «سامانهٔ فایل» صفحهٔ درس به پنل فایل واقعی روی `files.darsjo.qqsp.ir` برود. اگر خالی/پیش‌فرض بماند، به صفحهٔ نمونهٔ `/demo/files` می‌رود.
+- `FILES_PUBLIC_URL` باعث می‌شود دکمهٔ «سامانهٔ فایل» صفحهٔ درس به پنل فایل واقعی روی `files.qqsp.ir` برود. اگر خالی/پیش‌فرض بماند، به صفحهٔ نمونهٔ `/demo/files` می‌رود.
 - `DJANGO_CSRF_TRUSTED_ORIGINS` دامنهٔ `*.up.railway.app` را هم دارد تا قبل از وصل‌شدن `darsjo.qqsp.ir` بشود روی دامنهٔ موقت Railway هم وارد شد.
 
 ## ۲. سرویس `web` (فرانت‌اند + سامانهٔ فایل)
@@ -59,7 +59,7 @@
 - در حالت دمو اگر `DATABASE_URL` (یا `PGHOST`) نداده باشی، `deploy/web-entrypoint.sh` اول Postgres موقت را بالا می‌آورد، بعد `portal/seed_demo.js` جدول‌ها را ریست و حساب‌های `admin` (`Admin@1405pass`) و `teacher1..4` (`Teacher@1405`) را با همان رمزهای LMS می‌سازد، برای هر معلم فایل‌های نمونه (PDF/PNG/TXT) در پوشه‌ها می‌نویسد و چند جلسهٔ ضبط‌شدهٔ نمونه در تب «جلسات و ضبط‌ها» می‌گذارد. سپس پنل و Next بالا می‌آیند.
 - دیتابیس هر دیپلوی با فایل‌سیستم تازه از نو ساخته می‌شود؛ پس به سرویس Database در Railway نیازی نیست.
 - با `DEMO_MODE=1` کد امنیتی ورود لازم نیست، صفحهٔ ورود دکمه‌های «ورود سریع» مدیر و معلم را نشان می‌دهد و پشتیبان‌گیری غیرفعال است. آپلود فایل واقعاً کار می‌کند ولی فایل‌ها روی فایل‌سیستم موقت کانتینر هستند و تا دیپلوی بعدی می‌مانند (سقف ۲۵ مگابایت).
-- اگر کسی `files.darsjo.qqsp.ir` را باز کند، ورکر Cloudflare هدر `x-darsjo-files: 1` را اضافه می‌کند و پروکسی درخواست را به پنل فایل می‌فرستد؛ بقیهٔ درخواست‌ها به Next می‌روند.
+- اگر کسی `files.qqsp.ir` را باز کند، ورکر Cloudflare هدر `x-darsjo-files: 1` را اضافه می‌کند و پروکسی درخواست را به پنل فایل می‌فرستد؛ بقیهٔ درخواست‌ها به Next می‌روند.
 
 ## ۳. دامنه‌ها (Cloudflare)
 
@@ -79,7 +79,7 @@ export default {
 یک ورکر **جدید** (مثلاً `files-darsjo`) بساز که به همان دامنهٔ Railway سرویس `web` اشاره کند ولی هدر `x-darsjo-files: 1` را اضافه کند:
 
 ```js
-// ورکر files-darsjo — برای files.darsjo.qqsp.ir
+// ورکر files-darsjo — برای files.qqsp.ir
 export default {
   fetch(request) {
     const url = new URL(request.url);
@@ -91,7 +91,7 @@ export default {
 }
 ```
 
-برای این ورکر جدید در Cloudflare: **Settings → Domains & Routes → Add → Custom Domain** و ثبت دامنهٔ `files.darsjo.qqsp.ir`. رکورد DNS و SSL خودکار ساخته می‌شود. (هر دو دامنه به یک سرویس Railway اشاره می‌کنند؛ فقط این هدر تعیین می‌کند درخواست به پنل فایل برود یا به LMS.)
+برای این ورکر جدید در Cloudflare: **Settings → Domains & Routes → Add → Custom Domain** و ثبت دامنهٔ `files.qqsp.ir`. رکورد DNS و SSL خودکار ساخته می‌شود. (هر دو دامنه به یک سرویس Railway اشاره می‌کنند؛ فقط این هدر تعیین می‌کند درخواست به پنل فایل برود یا به LMS.)
 
 > اگر بعداً سرویس `files` جداگانه ساختی (پلن اجازه داد)، `portal/Dockerfile` و `portal/railway.json` آماده‌اند؛ فقط ورکر `files-darsjo` را به دامنهٔ آن سرویس عوض کن (هدر `x-darsjo-files` دیگر لازم نیست).
 
@@ -158,6 +158,6 @@ DEMO_MODE=1 FILES_ROOT=/tmp/darsjo-files-portal HOST=127.0.0.1 PORT=8090 \
 - **Build succeeded ولی صفحه ۵۰۲ یا خطای اتصال به API:** مقدار `INTERNAL_API_URL` را چک کن؛ باید `http://${{api.RAILWAY_PRIVATE_DOMAIN}}:8000` باشد و سرویس `api` هم روی همان پورت گوش بدهد. بعد از اصلاح متغیر، سرویس `web` را دوباره دیپلوی کن تا بیلد با آدرس جدید انجام شود.
 - **همهٔ `/api/*` خطای `400 Bad Request` می‌دهند (و پازل امنیتی صفحهٔ ورود خطا می‌گیرد):** یعنی Host داخلی API در `DJANGO_ALLOWED_HOSTS` نیست. مقدار آن باید هر سه را داشته باشد: `darsjo.qqsp.ir,.up.railway.app,.railway.internal`. بعد از ذخیره صبر کن تا سرویس `api` دوباره دیپلوی شود.
 - **ورود با خطای CSRF (۴۰۳):** دامنه‌ای که در مرورگر باز کرده‌ای باید در `DJANGO_CSRF_TRUSTED_ORIGINS` باشد (مثلاً `https://darsjo.qqsp.ir` یا `https://*.up.railway.app`).
-- **`files.darsjo.qqsp.ir` صفحهٔ LMS را نشان می‌دهد یا ۴۰۴ می‌دهد:** ورکر `files-darsjo` باید هدر `x-darsjo-files: 1` را اضافه کند و به دامنهٔ Railway سرویس `web` اشاره کند؛ و در سرویس `web` باید `DEMO_MODE=1` باشد.
+- **`files.qqsp.ir` صفحهٔ LMS را نشان می‌دهد یا ۴۰۴ می‌دهد:** ورکر `files-darsjo` باید هدر `x-darsjo-files: 1` را اضافه کند و به دامنهٔ Railway سرویس `web` اشاره کند؛ و در سرویس `web` باید `DEMO_MODE=1` باشد.
 - **سرویس `web` بالا نمی‌آید:** لاگ استارت را ببین؛ اگر Postgres موقت خطا داد محتوای `/tmp/darsjo-pg.log` در همان لاگ چاپ می‌شود. اگر `DATABASE_URL` خارجی داده‌ای، برش دار تا Postgres داخلی کانتینر بالا بیاید. برای دیدن خطای بیلد/اجرا، تب Deployments → View logs → Build/Deploy logs.
-- **با `files.darsjo.qqsp.ir` صفحهٔ ورود پنل می‌آید ولی ورود کار نمی‌کند:** مطمئن شو در مرورگر همان دامنهٔ `https://files.darsjo.qqsp.ir` باز است (نه دامنهٔ Railway) و کوکی‌ها مسدود نیستند.
+- **با `files.qqsp.ir` صفحهٔ ورود پنل می‌آید ولی ورود کار نمی‌کند:** مطمئن شو در مرورگر همان دامنهٔ `https://files.qqsp.ir` باز است (نه دامنهٔ Railway) و کوکی‌ها مسدود نیستند.
