@@ -9,15 +9,15 @@ export function CreditFooter({ className = "" }: { className?: string }) {
     <div className={`credit-footer ${className}`}>
       <a
         className="credit-link"
-        href="https://github.com/darsjo"
+        href="https://github.com/sepehrsdq"
         target="_blank"
         rel="noopener noreferrer"
         dir="ltr"
-        aria-label="Made with love by darsjo — GitHub"
+        aria-label="Made with love by sepehrsdq — GitHub"
       >
         <span className="credit-copy">
           Made with <span className="credit-heart" aria-hidden="true">❤</span> by{" "}
-          <span className="credit-name">darsjo</span>
+          <span className="credit-name">sepehrsdq</span>
           <span className="credit-caret" aria-hidden="true" />
         </span>
       </a>
