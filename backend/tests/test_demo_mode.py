@@ -114,6 +114,11 @@ class DemoClassFlowTests(TestCase):
         self.assertTrue(body["ok"])
         self.assertTrue(body["demo"])
 
+    def test_health_answers_with_and_without_a_trailing_slash(self):
+        # Next strips trailing slashes on rewrites (308), so both must answer 200.
+        self.assertEqual(self.client.get("/api/health/").status_code, 200)
+        self.assertEqual(self.client.get("/api/health").status_code, 200)
+
     def test_a_normal_deployment_does_not_claim_to_be_a_demo(self):
         body = self.client.get("/api/health/").json()
         self.assertFalse(body["demo"])

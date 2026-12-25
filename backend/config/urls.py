@@ -13,7 +13,9 @@ def health(_request):
 
 urlpatterns = [
     path("health/", health, name="health"),
+    path("health", health, name="health-noslash"),
     path("api/health/", health, name="api-health"),
+    path("api/health", health, name="api-health-noslash"),
     path("admin/", admin.site.urls),
     path("api/auth/", include("apps.accounts.auth_urls")),
     path("api/", include("apps.accounts.urls")),
