@@ -51,4 +51,4 @@ PostgreSQL و BBB به‌عنوان سرویس بیرونی لازم است؛ آ
 ## تماس
 
 - گیت‌هاب: [sepehrsdq](https://github.com/sepehrsdq)
-- ایمیل: [sepehrsdq@users.noreply.github.com](mailto:sepehrsdq@users.noreply.github.com)
+- ایمیل: [sepehrseddiq@gmail.com](mailto:sepehrseddiq@gmail.com)
