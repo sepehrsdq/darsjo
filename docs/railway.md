@@ -11,7 +11,9 @@
 | `api` | `/backend` | خاموش |
 | `web` | `/frontend` | روشن (دامنهٔ عمومی) |
 
-هر دو سرویس را به همین ریپو (شاخهٔ `main`) وصل کن. Dockerfile هر پوشه خودش پیدا می‌شود.
+هر دو سرویس را به همین ریپو (شاخهٔ `main`) وصل کن. **حتماً Root Directory هر سرویس را تنظیم کن**؛ اگر خالی بماند Railway از ریشهٔ ریپو با Railpack بیلد می‌گیرد و با خطای «Railpack could not determine how to build the app» شکست می‌خورد. با تنظیم Root Directory، فایل `railway.json` همان پوشه بیلدر Dockerfile را انتخاب می‌کند و Dockerfile خودش را پیدا می‌کند.
+
+در سرویسی که از قبل ساخته شده: Settings → Source → Root Directory را عوض کن و نام سرویس را هم `api` (یا `web`) بگذار تا بعداً اشتباه نشود.
 
 ## ۲. متغیرهای سرویس `api`
 
@@ -21,14 +23,17 @@
 | `DJANGO_DEBUG` | `0` |
 | `DJANGO_SECRET_KEY` | یک رشتهٔ تصادفی بلند |
 | `DJANGO_ALLOWED_HOSTS` | `darsjo.qqsp.ir,.up.railway.app` |
-| `DJANGO_CSRF_TRUSTED_ORIGINS` | `https://darsjo.qqsp.ir` |
+| `DJANGO_CSRF_TRUSTED_ORIGINS` | `https://darsjo.qqsp.ir,https://*.up.railway.app` |
 | `PUBLIC_BASE_URL` | `https://darsjo.qqsp.ir` |
 | `CAPTCHA_ENABLED` | `0` |
+| `PORT` | `8000` |
 | `FILES_ROOT` | `/data/files` |
 | `MEDIA_ROOT` | `/data/media` |
 | `WEB_CONCURRENCY` | `2` (اختیاری، برای مصرف کمتر رم) |
 
-سرویس `api` در استارت خودش `migrate` و `seed_demo --force --demo` را اجرا می‌کند و روی `$PORT` گوش می‌دهد. Healthcheck را روی `/api/health/` بگذار.
+سرویس `api` در استارت خودش `migrate` و `seed_demo --force --demo` را اجرا می‌کند و روی `$PORT` (همان `8000`) گوش می‌دهد. Healthcheck در `railway.json` روی `/api/health` تنظیم شده است. دامنهٔ عمومی برای `api` لازم نیست؛ فقط Private Networking را روشن بگذار (`*.railway.internal`).
+
+- `DJANGO_CSRF_TRUSTED_ORIGINS` دامنهٔ `*.up.railway.app` را هم دارد تا قبل از وصل‌شدن `darsjo.qqsp.ir` بشود روی دامنهٔ موقت Railway هم وارد شد.
 
 ## ۳. متغیرهای سرویس `web`
 
@@ -38,10 +43,10 @@
 | `HOSTNAME` | `0.0.0.0` |
 | `PORT` | `3000` |
 
-- پورت داخلی `api` از متغیر `PORT` خودش می‌آید؛ اگر Railway پورت دیگری به `api` داد، همان را در `INTERNAL_API_URL` بگذار.
-- `INTERNAL_API_URL` هنگام **بیلد** هم لازم است، چون مقصد rewrite مسیر `/api/*` در بیلد Next ثبت می‌شود؛ Dockerfile این متغیر را به‌صورت `ARG` می‌گیرد و Railway متغیرهای سرویس را به بیلد پاس می‌دهد.
+- پورت داخلی `api` همان `PORT=8000` سرویس `api` است؛ اگر عوضش کردی، `INTERNAL_API_URL` را هم با همان پورت بگذار.
+- `INTERNAL_API_URL` هنگام **بیلد** هم لازم است، چون مقصد rewrite مسیر `/api/*` در بیلد Next ثبت می‌شود؛ Dockerfile این متغیر را به‌صورت `ARG` می‌گیرد و Railway متغیرهای سرویس را به بیلد پاس می‌دهد. بعد از عوض‌کردن این متغیر باید دوباره دیپلوی کنی.
 - `HOSTNAME=0.0.0.0` لازم است تا Next داخل کانتینر روی همهٔ اینترفیس‌ها گوش بدهد.
-- Healthcheck سرویس `web` را روی `/login` بگذار.
+- Healthcheck در `railway.json` روی `/login` تنظیم شده است.
 
 ## ۴. دامنه
 
@@ -84,3 +89,9 @@ npm run dev
 ```
 
 سپس `http://localhost:3000/login` را باز کن.
+
+## ۸. رفع اشکال
+
+- **«Railpack could not determine how to build the app» یا «Script start.sh not found»:** یعنی سرویس از ریشهٔ ریپو بیلد شده و Root Directory تنظیم نشده. Settings → Source → Root Directory را روی `/backend` (برای `api`) یا `/frontend` (برای `web`) بگذار؛ وجود `railway.json` در همان پوشه بیلدر Dockerfile را اجباری می‌کند.
+- **Build succeeded ولی صفحه ۵۰۲ یا خطای اتصال به API:** مقدار `INTERNAL_API_URL` را چک کن؛ باید `http://${{api.RAILWAY_PRIVATE_DOMAIN}}:8000` باشد و سرویس `api` هم روی همان پورت گوش بدهد. بعد از اصلاح متغیر، سرویس `web` را دوباره دیپلوی کن تا بیلد با آدرس جدید انجام شود.
+- **ورود با خطای CSRF (۴۰۳):** دامنه‌ای که در مرورگر باز کرده‌ای باید در `DJANGO_CSRF_TRUSTED_ORIGINS` باشد (مثلاً `https://darsjo.qqsp.ir` یا `https://*.up.railway.app`).
