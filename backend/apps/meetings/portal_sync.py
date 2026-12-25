@@ -31,6 +31,9 @@ def verify_download_token(recording, token):
 
 
 def download_url(recording):
+    if getattr(settings, "DEMO_MODE", False):
+        # The demo has no recording files; only the watch link is offered.
+        return ""
     base = getattr(settings, "PUBLIC_BASE_URL", "https://kelaas.example.ir").rstrip("/")
     return f"{base}/api/recordings/{recording.pk}/download?token={download_token(recording)}"
 

@@ -59,6 +59,7 @@ export default function LoginPage() {
   const [captchaRefresh, setCaptchaRefresh] = useState(0);
   const [captchaError, setCaptchaError] = useState<string | null>(null);
   const [captchaErrorSignal, setCaptchaErrorSignal] = useState(0);
+  const [demo, setDemo] = useState(false);
 
   useEffect(() => {
     apiGet<SessionInfo>("/auth/me")
@@ -68,13 +69,26 @@ export default function LoginPage() {
       .catch(() => {});
   }, [router]);
 
+  useEffect(() => {
+    let alive = true;
+    fetch("/api/health/", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((body) => {
+        if (alive && body && body.demo) setDemo(true);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
+
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     if (busy) return;
     setError(null);
     setCaptchaError(null);
 
-    if (!captcha || captcha.x === null) {
+    if (!demo && (!captcha || captcha.x === null)) {
       setCaptchaError("اول قطعهٔ پازل را رها کنید تا بررسی شود.");
       setError("برای ادامه، پازل امنیتی را کامل کنید.");
       setCaptchaErrorSignal((value) => value + 1);
@@ -83,13 +97,14 @@ export default function LoginPage() {
 
     setBusy(true);
     try {
+      const captchaPayload =
+        captcha && captcha.x !== null ? { captcha_token: captcha.token, captcha_x: captcha.x } : {};
       const session = await api<SessionInfo>("/auth/login", {
         method: "POST",
         body: JSON.stringify({
           username,
           password,
-          captcha_token: captcha.token,
-          captcha_x: captcha.x,
+          ...captchaPayload,
         }),
       });
       router.replace(session.mustChangePassword ? "/change-password" : "/dashboard");
@@ -294,20 +309,54 @@ export default function LoginPage() {
                 </div>
               </div>
 
-              <div>
-                <div className="mb-1.5 flex items-center justify-between">
-                  <label className="label mb-0">پازل امنیتی</label>
-                  {captchaError && <span className="text-[11px] text-danger">{captchaError}</span>}
+              {demo ? (
+                <div className="rounded-xl border border-amber-200 bg-amber-50/70 px-3.5 py-3">
+                  <div className="mb-2 flex items-center justify-between gap-2">
+                    <span className="text-[12px] font-semibold text-amber-900">ورود سریع به نسخهٔ نمایشی</span>
+                    <span className="chip bg-amber-100 text-amber-900">دمو</span>
+                  </div>
+                  <div className="space-y-1.5">
+                    {[
+                      { label: "مدیر", user: "admin", pass: "Admin@1405pass" },
+                      { label: "معلم", user: "teacher1", pass: "Teacher@1405" },
+                    ].map((item) => (
+                      <button
+                        key={item.user}
+                        type="button"
+                        onClick={() => {
+                          setUsername(item.user);
+                          setPassword(item.pass);
+                          setError(null);
+                        }}
+                        className="flex w-full items-center justify-between gap-2 rounded-lg border border-amber-200 bg-white px-2.5 py-2 text-right text-[11.5px] text-ink-soft transition hover:border-amber-400"
+                      >
+                        <span>{item.label}</span>
+                        <span className="font-mono text-[10.5px] text-ink-muted" dir="ltr">
+                          {item.user} / {item.pass}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                  <p className="mt-2 text-[10.5px] leading-5 text-amber-900/80">
+                    در دمو پازل امنیتی لازم نیست؛ روی یکی از ردیف‌ها بزن تا نام کاربری و رمز پر شود.
+                  </p>
                 </div>
-                <PuzzleCaptcha
-                  onChange={setCaptcha}
-                  refreshSignal={captchaRefresh}
-                  errorSignal={captchaErrorSignal}
-                />
-                <p className="mt-1 text-center text-[10.5px] text-ink-muted">
-                  قطعه را بکشید و رها کنید؛ همان لحظه بررسی می‌شود. هر پازل فقط یک شانس دارد.
-                </p>
-              </div>
+              ) : (
+                <div>
+                  <div className="mb-1.5 flex items-center justify-between">
+                    <label className="label mb-0">پازل امنیتی</label>
+                    {captchaError && <span className="text-[11px] text-danger">{captchaError}</span>}
+                  </div>
+                  <PuzzleCaptcha
+                    onChange={setCaptcha}
+                    refreshSignal={captchaRefresh}
+                    errorSignal={captchaErrorSignal}
+                  />
+                  <p className="mt-1 text-center text-[10.5px] text-ink-muted">
+                    قطعه را بکشید و رها کنید؛ همان لحظه بررسی می‌شود. هر پازل فقط یک شانس دارد.
+                  </p>
+                </div>
+              )}
 
               <button type="submit" disabled={busy} className="btn-primary mt-2 w-full py-3">
                 {busy ? (

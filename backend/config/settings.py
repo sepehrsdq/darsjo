@@ -1,4 +1,4 @@
-"""Django settings for the Imam school LMS."""
+"""Django settings for the darsjo LMS."""
 import os
 from pathlib import Path
 
@@ -26,6 +26,11 @@ SECRET_KEY = env("DJANGO_SECRET_KEY", "dev-only-insecure-key-change-me")
 DEBUG = env_bool("DJANGO_DEBUG", False)
 ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1,kelaas.example.ir")
 CSRF_TRUSTED_ORIGINS = env_list("DJANGO_CSRF_TRUSTED_ORIGINS", "https://kelaas.example.ir")
+# Showcase demo (RULES §19): no real BigBlueButton and no file panel are needed.
+# Starting or joining a class returns the mock classroom page in the front-end,
+# running state comes from the local session rows, and the database is seeded
+# with fake data on every deploy.
+DEMO_MODE = env_bool("DEMO_MODE", False)
 
 # ---------------------------------------------------------------- applications
 INSTALLED_APPS = [

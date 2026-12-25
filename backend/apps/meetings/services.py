@@ -8,6 +8,7 @@ together. The teacher creates the session first; only then can the room open.
 import hashlib
 import logging
 from datetime import datetime, timedelta, timezone as dt_timezone
+from urllib.parse import quote
 
 from django.conf import settings
 from django.core.cache import cache
@@ -79,6 +80,14 @@ def guest_url(offering):
     return f"{base}/join/{offering.guest_token}"
 
 
+def demo_room_url(session, role="viewer", name=""):
+    """In DEMO_MODE the classroom is the mock page bundled with the front-end."""
+    url = f"/demo/classroom?session={session.pk}&role={role}"
+    if name:
+        url += f"&name={quote(name)}"
+    return url
+
+
 def can_view_offering(user, offering):
     if user.role == "admin":
         return True
@@ -99,6 +108,8 @@ def running_meeting_ids(client=None, ttl=8):
     signal, so a fresh local session also counts as running.
     """
     key = "bbb:running:all"
+    if getattr(settings, "DEMO_MODE", False):
+        return local_running_ids()
     cached = cache.get(key)
     if cached is not None:
         return set(cached)
@@ -114,6 +125,12 @@ def running_meeting_ids(client=None, ttl=8):
 
 def local_running_ids():
     """Sessions the teacher started recently and has not ended yet."""
+    if getattr(settings, "DEMO_MODE", False):
+        # The demo has no reconcile timer; a started session stays open until
+        # someone ends it (or the next deploy reseeds everything).
+        return set(
+            Session.objects.filter(status=Session.Status.RUNNING).values_list("meeting_id", flat=True)
+        )
     cutoff = timezone.now() - timedelta(minutes=settings.SESSION_START_GRACE_MINUTES)
     return set(
         Session.objects.filter(
@@ -289,6 +306,8 @@ def delete_recording(user, recording):
 
 def ensure_meeting(session, record, client=None):
     """Create this session's room if it is not running. Idempotent."""
+    if getattr(settings, "DEMO_MODE", False):
+        return True
     client = client or BBBClient()
     if client.is_meeting_running(session.meeting_id):
         cache.set(f"bbb:running:{session.offering_id}", True, 5)
@@ -341,11 +360,14 @@ def start_session(user, session, client=None):
                 status_code=409,
             )
 
-    client = client or BBBClient()
     # One recording per session: once a recording exists, the room opens with
     # recording disabled so the sound/video cannot be recorded again.
     record = not session.recordings.filter(is_deleted=False).exists()
-    created = ensure_meeting(session, record=record, client=client)
+    if getattr(settings, "DEMO_MODE", False):
+        created = True
+    else:
+        client = client or BBBClient()
+        created = ensure_meeting(session, record=record, client=client)
 
     if session.status != Session.Status.RUNNING:
         session.status = Session.Status.RUNNING
@@ -355,13 +377,16 @@ def start_session(user, session, client=None):
         session.save(update_fields=["status", "started_at", "started_by", "ended_at"])
     cache.delete("bbb:running:all")
 
-    url = client.join_url(
-        meeting_id=session.meeting_id,
-        full_name=user.full_name or user.username,
-        user_id=user.pk,
-        role="MODERATOR",
-        password=moderator_password(offering),
-    )
+    if getattr(settings, "DEMO_MODE", False):
+        url = demo_room_url(session, "moderator", user.full_name or user.username)
+    else:
+        url = client.join_url(
+            meeting_id=session.meeting_id,
+            full_name=user.full_name or user.username,
+            user_id=user.pk,
+            role="MODERATOR",
+            password=moderator_password(offering),
+        )
     return {"url": url, "session": session, "created": created, "recordingAllowed": record}
 
 
@@ -376,6 +401,11 @@ def join_session(user, session, client=None):
         raise DomainError("شما به این کلاس دسترسی ندارید.", code="forbidden", status_code=403)
     if user.role == "teacher":
         return start_session(user, session, client=client)["url"]
+
+    if getattr(settings, "DEMO_MODE", False):
+        if session.status != Session.Status.RUNNING:
+            raise DomainError("این جلسه هنوز شروع نشده است.", code="not_running", status_code=409)
+        return demo_room_url(session, "viewer", user.full_name or user.username)
 
     client = client or BBBClient()
     ids = running_meeting_ids(client)
@@ -443,6 +473,8 @@ def guest_join(token, first_name, last_name, ip=None, user_agent="", client=None
         ip=ip or None,
         user_agent=(user_agent or "")[:300],
     )
+    if getattr(settings, "DEMO_MODE", False):
+        return {"url": demo_room_url(session, "viewer", visit.full_name), "session": session, "visit": visit}
     try:
         url = client.join_url(
             meeting_id=session.meeting_id,
@@ -473,6 +505,10 @@ def end_session(user, session, client=None):
         raise DomainError("دسترسی ندارید.", code="forbidden", status_code=403)
     if session.status == Session.Status.ENDED and session.ended_at:
         return False
+    if getattr(settings, "DEMO_MODE", False):
+        close_session(session)
+        cache.delete("bbb:running:all")
+        return True
     client = client or BBBClient()
     try:
         client.end_meeting(session.meeting_id, moderator_password(session.offering))
@@ -544,6 +580,9 @@ def _resolve_session(item):
 
 def sync_recordings(offering=None, client=None):
     """Pull recordings from BBB and attach each one to its session."""
+    if getattr(settings, "DEMO_MODE", False):
+        # The demo ships its own sample recordings from seed_demo.
+        return 0
     client = client or BBBClient()
     records = client.get_recordings()
     touched = 0

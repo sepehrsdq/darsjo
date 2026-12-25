@@ -16,9 +16,12 @@ RUN pip install --no-cache-dir --retries 5 -r requirements.txt
 COPY . .
 
 RUN useradd --system --uid 1500 --home /app darsjo \
-    && mkdir -p /data/media /app/staticfiles \
+    && mkdir -p /data/media /data/files /app/staticfiles \
     && chown -R darsjo:darsjo /app /data
 USER darsjo
 
 EXPOSE 8000
-CMD ["gunicorn", "config.wsgi:application", "-b", "127.0.0.1:8000", "-w", "3", "-t", "90"]
+# Plain `docker run` / Railway: migrate, seed the showcase data when DEMO_MODE
+# is on, then serve on $PORT. The school server's compose file overrides CMD
+# with its own production command, so that deployment is unchanged.
+CMD ["sh", "-c", "python manage.py migrate --noinput && if [ \"$DEMO_MODE\" = \"1\" ] || [ \"$DEMO_MODE\" = \"true\" ]; then python manage.py seed_demo --force --demo; fi && exec gunicorn config.wsgi:application -b 0.0.0.0:${PORT:-8000} -w ${WEB_CONCURRENCY:-2} -t 90"]

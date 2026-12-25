@@ -1,7 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import "@fontsource-variable/vazirmatn/wght.css";
 import "@fontsource/lalezar/400.css";
-import "./globals.css";
+import "@/app/globals.css";
+import { DemoBanner } from "@/components/DemoBanner";
 import { MotionProvider } from "@/components/MotionProvider";
 
 export const metadata: Metadata = {
@@ -23,6 +24,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="fa" dir="rtl" suppressHydrationWarning>
       <body className="font-sans antialiased">
         <MotionProvider>{children}</MotionProvider>
+        <DemoBanner />
       </body>
     </html>
   );
