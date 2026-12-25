@@ -138,6 +138,19 @@ def next_session_number(offering):
     return current + 1
 
 
+def room_capacity(offering):
+    """How many people may be inside the room.
+
+    Pupils join through the permanent guest link and take no seat in
+    ``Enrollment``, so a class of 30 plus a handful of guests used to run into
+    BigBlueButton's ``maxParticipants`` and see the capacity error. The floor
+    comes from the setting, and the real class size (when known) only raises it.
+    """
+    floor = int(getattr(settings, "MAX_CLASS_PARTICIPANTS", 60))
+    enrolled = offering.class_room.enrollments.filter(is_active=True).count()
+    return max(floor, enrolled + 10)
+
+
 @transaction.atomic
 def create_session(user, offering, number=None, title=""):
     """Create the numbered session before any room exists. Teacher only."""
@@ -248,6 +261,32 @@ def delete_session(user, session):
     session.delete()
 
 
+def delete_recording(user, recording):
+    """Remove one recording from the lesson lists (teacher of the lesson / admin).
+
+    The row is soft-deleted: the file panel mirror drops the entry and the UI
+    stops offering it, while BBB's own copy stays until the retention timer
+    removes it. Losing a class recording to a mis-click is not recoverable, so
+    the physical file is never deleted from here.
+    """
+    if user.role not in {"admin", "teacher"}:
+        raise DomainError("دسترسی ندارید.", code="forbidden", status_code=403)
+    if user.role == "teacher" and recording.offering.teacher_id != user.pk:
+        raise DomainError("این ضبط متعلق به درس شما نیست.", code="forbidden", status_code=403)
+
+    recording.is_deleted = True
+    recording.save(update_fields=["is_deleted"])
+
+    if recording.session_id:
+        try:
+            from .portal_sync import push_session_to_portal
+
+            push_session_to_portal(recording.session)
+        except Exception:  # pragma: no cover - the mirror is best effort
+            logger.warning("portal mirror update failed after recording delete", exc_info=True)
+    return recording
+
+
 def ensure_meeting(session, record, client=None):
     """Create this session's room if it is not running. Idempotent."""
     client = client or BBBClient()
@@ -262,7 +301,7 @@ def ensure_meeting(session, record, client=None):
             attendee_pw=attendee_password(offering),
             moderator_pw=moderator_password(offering),
             record=record,
-            max_participants=max(offering.class_room.enrollments.count() + 5, 30),
+            max_participants=room_capacity(offering),
             welcome=f"به جلسهٔ {to_persian_digits(session.number)} درس {offering.subject.title} خوش آمدید",
             logout_url=logout_url(offering),
             auto_start_recording=False,
@@ -450,15 +489,23 @@ def end_session(user, session, client=None):
 
 
 def start_class(user, offering, client=None):
+    """One click: open the lesson's room, creating the next session if needed.
+
+    The teacher keeps ONE permanent lesson page and one class link. Numbering
+    sessions by hand before every class was busywork the school did not want;
+    the teacher presses «شروع کلاس» and session N+1 is created on the spot.
+    """
     session = offering.sessions.filter(status=Session.Status.RUNNING).first() or offering.sessions.filter(
         status=Session.Status.PLANNED
     ).order_by("number").first()
     if session is None:
-        raise DomainError(
-            "اول یک جلسه بسازید؛ کلاس فقط برای همان جلسه ساخته می‌شود.",
-            code="no_session",
-            status_code=409,
-        )
+        if user.role != "teacher" or offering.teacher_id != user.pk:
+            raise DomainError(
+                "شروع کلاس فقط با معلم این درس است.",
+                code="teacher_only",
+                status_code=403,
+            )
+        session = create_session(user, offering)
     return start_session(user, session, client=client)
 
 

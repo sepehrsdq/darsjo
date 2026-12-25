@@ -9,6 +9,7 @@ from .services import running_meeting_ids
 class RecordingSerializer(serializers.ModelSerializer):
     duration = serializers.SerializerMethodField()
     sessionId = serializers.IntegerField(source="session_id", read_only=True, allow_null=True)
+    downloadUrl = serializers.SerializerMethodField()
 
     class Meta:
         model = Recording
@@ -18,6 +19,7 @@ class RecordingSerializer(serializers.ModelSerializer):
             "sessionId",
             "name",
             "playback_url",
+            "downloadUrl",
             "duration_seconds",
             "duration",
             "published_at",
@@ -26,6 +28,11 @@ class RecordingSerializer(serializers.ModelSerializer):
     def get_duration(self, obj):
         minutes, seconds = divmod(obj.duration_seconds or 0, 60)
         return to_persian_digits(f"{minutes}:{seconds:02d}")
+
+    def get_downloadUrl(self, obj):
+        from .portal_sync import download_url
+
+        return download_url(obj)
 
 
 class SessionSerializer(serializers.ModelSerializer):

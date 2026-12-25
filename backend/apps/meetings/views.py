@@ -16,12 +16,14 @@ from apps.audit.services import client_ip, log_action
 from apps.core.exceptions import DomainError
 from apps.core.text import to_persian_digits
 
+from . import materials
 from .models import GuestAttendance, Recording, Session
-from .portal_sync import verify_download_token
+from .portal_sync import download_url as recording_download_url, verify_download_token
 from .serializers import SessionSerializer
 from .services import (
     can_view_offering,
     create_session,
+    delete_recording,
     delete_session,
     end_class,
     end_session,
@@ -322,6 +324,126 @@ def refresh_recordings(request, offering_id):
         raise DomainError("دسترسی ندارید.", code="forbidden", status_code=403)
     count = sync_recordings(offering)
     return Response({"synced": count, "at": timezone.now()})
+
+
+# ---------------------------------------------------------------------------
+# Lesson materials (teacher's file folder, the same one the file panel shows)
+
+
+def _material_url(offering, relpath, guest_token=None):
+    from urllib.parse import quote
+
+    if guest_token:
+        base = f"/api/guest/{guest_token}/materials/file"
+    else:
+        base = f"/api/offerings/{offering.pk}/materials/file"
+    return f"{base}?path={quote(relpath)}&sig={materials.signature(offering, relpath)}"
+
+
+def materials_payload(offering, guest_token=None):
+    files = [
+        materials.file_entry(
+            offering,
+            item,
+            lambda off, rel: _material_url(off, rel, guest_token=guest_token),
+        )
+        for item in materials.list_files(offering)
+    ]
+
+    recordings = []
+    for recording in (
+        offering.recordings.filter(is_deleted=False)
+        .select_related("session")
+        .order_by("-published_at", "-created_at")
+    ):
+        minutes, seconds = divmod(recording.duration_seconds or 0, 60)
+        number = recording.session.number if recording.session_id else None
+        recordings.append(
+            {
+                "id": recording.pk,
+                "name": recording.name or (f"جلسه {to_persian_digits(number)}" if number else "ضبط کلاس"),
+                "sessionNumber": number,
+                "sessionNumberLabel": to_persian_digits(number) if number else "",
+                "publishedAt": recording.published_at,
+                "duration": to_persian_digits(f"{minutes}:{seconds:02d}"),
+                "playbackUrl": recording.playback_url,
+                "downloadUrl": recording_download_url(recording),
+            }
+        )
+
+    return {
+        "offeringTitle": offering.subject.title,
+        "className": offering.class_room.name,
+        "teacherName": offering.teacher.full_name,
+        "files": files,
+        "recordings": recordings,
+        "fileCount": len(files),
+        "recordingCount": len(recordings),
+    }
+
+
+def _material_response(offering, request):
+    relpath = request.query_params.get("path") or ""
+    if not materials.verify(offering, relpath, request.query_params.get("sig")):
+        raise materials.bad_link()
+    path = materials.resolve_file(offering, relpath)
+    if path is None:
+        raise materials.bad_link()
+    return materials.file_response(path)
+
+
+@api_view(["GET"])
+@permission_classes([AllowAny])
+def guest_materials_view(request, token):
+    """Files and recordings of the lesson behind its permanent guest link."""
+    offering = guest_offering(token)
+    return Response(materials_payload(offering, guest_token=token))
+
+
+@api_view(["GET"])
+@permission_classes([AllowAny])
+def guest_material_file(request, token):
+    offering = guest_offering(token)
+    return _material_response(offering, request)
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def offering_materials_view(request, offering_id):
+    offering = _offering(offering_id)
+    if not can_view_offering(request.user, offering):
+        raise DomainError("دسترسی ندارید.", code="forbidden", status_code=403)
+    return Response(materials_payload(offering))
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def offering_material_file(request, offering_id):
+    offering = _offering(offering_id)
+    if not can_view_offering(request.user, offering):
+        raise DomainError("دسترسی ندارید.", code="forbidden", status_code=403)
+    return _material_response(offering, request)
+
+
+@api_view(["DELETE"])
+@permission_classes([IsAuthenticated])
+def recording_delete_view(request, recording_id):
+    recording = (
+        Recording.objects.select_related("offering", "session")
+        .filter(pk=recording_id, is_deleted=False)
+        .first()
+    )
+    if not recording:
+        raise DomainError("ضبط پیدا نشد.", code="not_found", status_code=404)
+    delete_recording(request.user, recording)
+    log_action(
+        "recording.delete",
+        user=request.user,
+        request=request,
+        target=recording.offering,
+        meta={"record_id": recording.record_id, "session": recording.session_id},
+    )
+    return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 # ---------------------------------------------------------------------------

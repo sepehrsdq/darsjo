@@ -204,6 +204,15 @@ MAX_IMPORT_BYTES = int(env("MAX_IMPORT_BYTES", str(5 * 1024 * 1024)))
 FTP_UID = int(env("FTP_UID", "1500"))
 FTP_GID = int(env("FTP_GID", "1500"))
 
+# Room capacity. Kids join the guest link without an account, so the number of
+# enrolled students is not a trustworthy ceiling: a class of 30 plus a few
+# latecomers used to hit `maxParticipants` and get the "capacity" error.
+MAX_CLASS_PARTICIPANTS = max(30, int(env("MAX_CLASS_PARTICIPANTS", "60")))
+
+# Public address of the file panel. Used to deep-link a teacher straight into a
+# lesson's folder instead of the panel root.
+FILES_PUBLIC_URL = env("FILES_PUBLIC_URL", "https://files.example.ir").rstrip("/")
+
 # ------------------------------------------------- shared accounts (file panel)
 # The file panel (files.example.ir) keeps its own PostgreSQL database. Teachers and
 # admins are mirrored there so both systems share one username/password.

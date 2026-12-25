@@ -1,3 +1,7 @@
+from pathlib import Path
+from urllib.parse import quote
+
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from rest_framework import serializers
 
@@ -6,6 +10,24 @@ from apps.accounts.serializers import UserBriefSerializer
 from .models import ClassRoom, Enrollment, Offering, ScheduleSlot, Subject
 
 User = get_user_model()
+
+
+def _lesson_folder(offering):
+    """The folder the file panel should open for this lesson.
+
+    Returns the lesson's own ``<class>-<subject>`` folder when it exists, an
+    empty string when the teacher keeps the files in their home folder (which is
+    what happens in practice), and the folder name when the tree is unreadable.
+    """
+    root = Path(settings.FILES_ROOT)
+    try:
+        if (root / offering.files_path).is_dir():
+            return offering.folder_name
+        if (root / offering.teacher.username).is_dir():
+            return ""
+    except OSError:
+        pass
+    return offering.folder_name
 
 
 class SubjectSerializer(serializers.ModelSerializer):
@@ -50,6 +72,7 @@ class OfferingSerializer(serializers.ModelSerializer):
     schedule = ScheduleSlotSerializer(many=True, read_only=True)
     filesPath = serializers.CharField(source="files_path", read_only=True)
     meetingsUrl = serializers.SerializerMethodField()
+    filesUrl = serializers.SerializerMethodField()
     studentCount = serializers.SerializerMethodField()
     recordingCount = serializers.SerializerMethodField()
     sessions = serializers.SerializerMethodField()
@@ -61,12 +84,38 @@ class OfferingSerializer(serializers.ModelSerializer):
         model = Offering
         fields = [
             "id", "subject", "teacher", "classRoom", "year", "is_active",
-            "schedule", "filesPath", "meetingsUrl", "studentCount", "recordingCount",
+            "schedule", "filesPath", "meetingsUrl", "filesUrl", "studentCount", "recordingCount",
             "sessions", "nextSessionNumber", "isRunning", "guestUrl",
         ]
 
+    def _files_url(self, obj):
+        """Deep link into the lesson folder of the file panel.
+
+        The panel's root is each teacher's own home, so the path is just
+        ``/<class>-<subject>``; an admin gets ``owner=`` so the panel opens the
+        right teacher's home instead of its own. When the teacher has not made a
+        per-lesson folder, the link opens their home folder instead of an empty
+        path.
+        """
+        base = str(getattr(settings, "FILES_PUBLIC_URL", "") or "").rstrip("/")
+        if not base:
+            return ""
+        request = self.context.get("request")
+        role = getattr(getattr(request, "user", None), "role", "")
+        folder = _lesson_folder(obj)
+        path = f"path=/{quote(folder)}" if folder else ""
+        if role == "admin":
+            owner = f"owner={quote(obj.teacher.username)}"
+            return f"{base}/?{owner}&{path}" if path else f"{base}/?{owner}"
+        if role == "teacher":
+            return f"{base}/?{path}" if path else f"{base}/"
+        return ""
+
     def get_meetingsUrl(self, obj):
-        return f"https://files.example.ir/#files?path={obj.files_path}"
+        return self._files_url(obj)
+
+    def get_filesUrl(self, obj):
+        return self._files_url(obj)
 
     def get_studentCount(self, obj):
         return obj.class_room.enrollments.filter(is_active=True).count()

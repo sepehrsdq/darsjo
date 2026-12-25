@@ -1,6 +1,11 @@
+# local docs (never committed)
+/doc/
+/AGENTS.md
+
 # local artifacts
 *.pyc
 __pycache__/
+.cache/
 *.sqlite3
 *.log
 node_modules/

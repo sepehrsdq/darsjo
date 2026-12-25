@@ -16,5 +16,10 @@ urlpatterns = [
     path("offerings/<int:offering_id>/state", views.meeting_state, name="meeting-state"),
     path("offerings/<int:offering_id>/end", views.end_meeting, name="meeting-end"),
     path("offerings/<int:offering_id>/recordings/refresh", views.refresh_recordings, name="recordings-refresh"),
+    path("offerings/<int:offering_id>/materials", views.offering_materials_view, name="offering-materials"),
+    path("offerings/<int:offering_id>/materials/file", views.offering_material_file, name="offering-material-file"),
+    path("guest/<str:token>/materials", views.guest_materials_view, name="guest-materials"),
+    path("guest/<str:token>/materials/file", views.guest_material_file, name="guest-material-file"),
+    path("recordings/<int:recording_id>", views.recording_delete_view, name="recording-delete"),
     path("recordings/<int:recording_id>/download", views.recording_download, name="recording-download"),
 ]

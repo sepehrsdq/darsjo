@@ -82,6 +82,23 @@ class BBBClient:
                 # itself a couple of minutes into the class.
                 "allowStartStopRecording": "true" if record else "false",
                 "autoStartRecording": "true" if auto_start_recording else "false",
+                # Everyone opens muted, but nobody is locked out of the mic: the
+                # teacher can un-mute one pupil from the participants list. A
+                # hard "lock microphone" makes that impossible, which is why the
+                # school ended up with all-or-nothing audio.
+                "muteOnStart": "true",
+                "allowModsToUnmuteUsers": "true",
+                "lockSettingsDisableMic": "false",
+                "lockSettingsDisableCam": "false",
+                "lockSettingsDisablePublicChat": "false",
+                "lockSettingsDisablePrivateChat": "false",
+                "lockSettingsDisableNote": "false",
+                "lockSettingsHideUserList": "false",
+                "lockSettingsLockedLayout": "false",
+                # Cameras stay available for everyone; the moderator still owns
+                # the layout and the whiteboard as usual.
+                "webcamsOnlyForModerator": "false",
+                "allowModsToEjectCameras": "true",
             },
         )
 
