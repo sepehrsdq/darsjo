@@ -41,7 +41,7 @@
 
 PostgreSQL و BBB به‌عنوان سرویس بیرونی لازم است؛ آدرس‌ها با متغیر محیطی داده می‌شود (`config/settings.py`). تست‌ها: `python manage.py test` — پوشهٔ `backend/tests` ۱۴۷ تست دارد.
 
-برای نسخهٔ نمایشی بدون BBB و بدون دیتابیس جدا، `DEMO_MODE=1` را روشن کنید؛ استارت کانتینر خودش `migrate` و `seed_demo --force --demo` را اجرا می‌کند و کلاس‌ها به صفحهٔ نمونهٔ `/demo/classroom` می‌روند. جزئیات در [`docs/railway.md`](docs/railway.md).
+برای نسخهٔ نمایشی بدون BBB و بدون دیتابیس جدا، `DEMO_MODE=1` را روشن کنید؛ استارت کانتینر خودش `migrate` و `seed_demo --force --demo` را اجرا می‌کند و کلاس‌ها به صفحهٔ نمونهٔ `/demo/classroom` می‌روند. پنل فایل هم یک صفحهٔ نمونهٔ جدا در `/demo/files` دارد (بدون اتصال به سرویس واقعی و FTP). جزئیات در [`docs/railway.md`](docs/railway.md).
 
 ## پیش‌نمایش
 

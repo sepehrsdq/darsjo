@@ -98,7 +98,11 @@ class OfferingSerializer(serializers.ModelSerializer):
         path.
         """
         if settings.DEMO_MODE:
-            return ""
+            params = [f"owner={quote(obj.teacher.username)}"]
+            folder = _lesson_folder(obj)
+            if folder:
+                params.append(f"path={quote(folder)}")
+            return f"/demo/files?{'&'.join(params)}"
         base = str(getattr(settings, "FILES_PUBLIC_URL", "") or "").rstrip("/")
         if not base:
             return ""
