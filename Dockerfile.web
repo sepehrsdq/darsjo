@@ -1,0 +1,55 @@
+# Combined demo image for the existing `web` service (Root Directory: /).
+# It bundles the Next.js app + the real file portal + a throwaway PostgreSQL
+# and a tiny proxy, so the demo needs only the `api` and `web` services.
+# The separate frontend/Dockerfile and portal/Dockerfile stay untouched for
+# production and optional standalone deployments.
+
+FROM node:22-alpine AS fe-deps
+WORKDIR /fe
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+
+FROM node:22-alpine AS fe-builder
+WORKDIR /fe
+ARG INTERNAL_API_URL=http://127.0.0.1:8000
+ENV INTERNAL_API_URL=${INTERNAL_API_URL}
+COPY --from=fe-deps /fe/node_modules ./node_modules
+COPY frontend/ ./
+ENV NEXT_TELEMETRY_DISABLED=1
+RUN npm run build
+
+FROM node:22-bookworm-slim AS runner
+WORKDIR /app
+# PostgreSQL is used only for the demo portal's throwaway database.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends postgresql postgresql-client \
+    && rm -rf /var/lib/apt/lists/*
+ENV NODE_ENV=production \
+    NEXT_TELEMETRY_DISABLED=1 \
+    HOSTNAME=0.0.0.0 \
+    PORT=3000 \
+    FILES_ROOT=/data/files \
+    BACKUP_ROOT=/data/backup \
+    UPLOAD_TMP=/data/uploads \
+    MAX_UPLOAD_BYTES=26214400 \
+    LMS_URL=https://darsjo.qqsp.ir \
+    ADMIN_USERNAME=admin
+
+COPY portal/package.json portal/package-lock.json /app/portal/
+RUN cd /app/portal && npm ci --omit=dev --no-audit --no-fund
+
+COPY portal/ /app/portal/
+COPY --from=fe-builder /fe/.next/standalone /app/web/
+COPY --from=fe-builder /fe/.next/static /app/web/.next/static
+COPY --from=fe-builder /fe/public /app/web/public
+COPY deploy/web-entrypoint.sh /app/web-entrypoint.sh
+COPY deploy/web-demo-proxy.js /app/web-demo-proxy.js
+
+RUN groupadd --system --gid 1500 darsjo \
+    && useradd --system --uid 1500 --gid darsjo --home-dir /app --shell /usr/sbin/nologin darsjo \
+    && mkdir -p /data/files /data/backup /data/uploads \
+    && chown -R darsjo:darsjo /app /data
+USER darsjo
+
+EXPOSE 3000
+CMD ["sh", "/app/web-entrypoint.sh"]

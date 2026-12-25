@@ -3,7 +3,7 @@
 سامانهٔ کلاس آنلاین مدرسه با BigBlueButton و یک پنل فایل برای معلم‌ها. اینجا نسخهٔ عمومی و تمیزشدهٔ پروژه است — دامنه‌ها و اسم مدرسه با مقادیر نمونه عوض شده و داده‌ها فیک هستند.
 
 **دموی زنده:** https://darsjo.qqsp.ir — نسخهٔ نمایشی با دادهٔ ساختگی و بدون BigBlueButton واقعی.
-سامانهٔ فایل هم جدا روی https://files.darsjo.qqsp.ir بالا آمده (Node.js + PostgreSQL، با فایل‌های نمونه).
+سامانهٔ فایل واقعی هم روی https://files.darsjo.qqsp.ir در دسترس است (همان کد `portal`، Node.js + PostgreSQL، با فایل‌های نمونه).
 `admin / Admin@1405pass` · `teacher1 / Teacher@1405`
 
 ![پیش‌نمایش](docs/screenshots/dashboard.png)

@@ -1,18 +1,19 @@
 # استقرار نسخهٔ نمایشی روی Railway
 
-نسخهٔ نمایشی فقط ظاهر سامانه را نشان می‌دهد: بدون BigBlueButton، با دادهٔ ساختگی و بدون اتصال به سرور مدرسه. در یک پروژهٔ Railway سه سرویس اجرا می‌شود:
+نسخهٔ نمایشی فقط ظاهر سامانه را نشان می‌دهد: بدون BigBlueButton، با دادهٔ ساختگی و بدون اتصال به سرور مدرسه. برای اینکه با محدودیت تعداد سرویس‌های Railway (۳ سرویس در پلن Hobby/Trial) مشکلی نباشد، کل دمو فقط **دو سرویس** دارد:
 
 | سرویس | Root Directory | نقش | دامنه |
 |---|---|---|---|
-| `api` | `/backend` | Django/DRF، دیتابیس SQLite داخل کانتینر | فقط خصوصی (`*.railway.internal`) |
-| `web` | `/frontend` | Next.js، پنل اصلی | `darsjo.qqsp.ir` |
-| `files` | `/portal` | سامانهٔ فایل واقعی (Node.js) + PostgreSQL داخلی کانتینر | `files.darsjo.qqsp.ir` |
+| `api` | `backend` | Django/DRF، دیتابیس SQLite داخل کانتینر | فقط خصوصی (`*.railway.internal`) |
+| `web` | خالی (ریشهٔ ریپو) | Next.js + سامانهٔ فایل واقعی (`portal`) + PostgreSQL موقت + پروکسی، همه در یک کانتینر | `darsjo.qqsp.ir` و `files.darsjo.qqsp.ir` |
 
-هر سه سرویس را به همین ریپو (شاخهٔ `main`) وصل کن. **حتماً Root Directory هر سرویس را تنظیم کن**؛ اگر خالی بماند Railway از ریشهٔ ریپو با Railpack بیلد می‌گیرد و با خطای «Railpack could not determine how to build the app» شکست می‌خورد. فایل `railway.json` هر پوشه بیلدر Dockerfile را اجباری می‌کند.
+هر دو سرویس را به همین ریپو (شاخهٔ `main`) وصل کن. **حتماً Root Directory هر سرویس را تنظیم کن**؛ اگر خالی بماند Railway از ریشهٔ ریپو با Railpack بیلد می‌گیرد و با خطای «Railpack could not determine how to build the app» شکست می‌خورد. فایل‌های `railway.json` بیلدر Dockerfile را اجباری می‌کنند.
+
+> کانتینر `web` در حالت دمو (`DEMO_MODE=1`) داخل خودش این‌ها را اجرا می‌کند: Next.js روی `127.0.0.1:3001`، سامانهٔ فایل واقعی (`portal`) روی `127.0.0.1:8090`، یک PostgreSQL موقت در `/data/pgdata`، و `deploy/web-demo-proxy.js` روی پورت عمومی `$PORT` که بر اساس هدر `x-darsjo-files` درخواست را به پنل فایل یا Next می‌فرستد. برای همین به سرویس سوم یا سرویس Database نیازی نیست.
 
 ## ۱. سرویس `api` (بک‌اند LMS)
 
-در Railway پروژهٔ خالی بساز، سرویس اول را از همین ریپو با Root Directory `/backend` اضافه کن (اسمش را `api` بگذار) و این متغیرها را بگذار:
+سرویس اول را از همین ریپو با Root Directory `backend` بساز (اسم: `api`) و این متغیرها را بگذار:
 
 | متغیر | مقدار |
 |---|---|
@@ -34,51 +35,35 @@
 - `FILES_PUBLIC_URL` باعث می‌شود دکمهٔ «سامانهٔ فایل» صفحهٔ درس به پنل فایل واقعی روی `files.darsjo.qqsp.ir` برود. اگر خالی/پیش‌فرض بماند، به صفحهٔ نمونهٔ `/demo/files` می‌رود.
 - `DJANGO_CSRF_TRUSTED_ORIGINS` دامنهٔ `*.up.railway.app` را هم دارد تا قبل از وصل‌شدن `darsjo.qqsp.ir` بشود روی دامنهٔ موقت Railway هم وارد شد.
 
-## ۲. سرویس `web` (فرانت‌اند)
+## ۲. سرویس `web` (فرانت‌اند + سامانهٔ فایل)
 
-سرویس دوم را از همان ریپو با Root Directory `/frontend` اضافه کن (اسم: `web`) و بگذار Public Networking روشن باشد.
-
-| متغیر | مقدار |
-|---|---|
-| `INTERNAL_API_URL` | `http://${{api.RAILWAY_PRIVATE_DOMAIN}}:8000` |
-| `HOSTNAME` | `0.0.0.0` |
-| `PORT` | `3000` |
-
-- پورت داخلی `api` همان `PORT=8000` سرویس `api` است؛ اگر عوضش کردی، `INTERNAL_API_URL` را هم با همان پورت بگذار.
-- `INTERNAL_API_URL` هنگام **بیلد** هم لازم است، چون مقصد rewrite مسیر `/api/*` در بیلد Next ثبت می‌شود؛ Dockerfile این متغیر را به‌صورت `ARG` می‌گیرد و Railway متغیرهای سرویس را به بیلد پاس می‌دهد. بعد از عوض‌کردن این متغیر باید دوباره دیپلوی کنی.
-- `HOSTNAME=0.0.0.0` لازم است تا Next داخل کانتینر روی همهٔ اینترفیس‌ها گوش بدهد.
-- Healthcheck در `railway.json` روی `/login` تنظیم شده است.
-- در Settings → Networking یک دامنهٔ عمومی بگیر (موقتاً `*.up.railway.app`) تا بعد به `darsjo.qqsp.ir` وصل شود.
-
-## ۳. سرویس `files` (سامانهٔ فایل واقعی)
-
-1. یک سرویس جدید از همین ریپو با Root Directory `/portal` اضافه کن (اسم: `files`). فایل‌های `portal/Dockerfile` و `portal/railway.json` خودشان بیلد و healthcheck را تنظیم می‌کنند. **به سرویس Postgres جداگانه نیازی نیست.**
-2. متغیرهای سرویس `files`:
+سرویس `web` را از همین ریپو بساز. **Root Directory را خالی بگذار (یعنی ریشهٔ ریپو)** چون `Dockerfile.web` در ریشه است و هم به `frontend/` و هم به `portal/` نیاز دارد. اگر قبلاً Root Directory آن `frontend` بود، پاکش کن و ذخیره کن تا دوباره از `Dockerfile.web` بیلد شود. (`frontend/Dockerfile` و `portal/Dockerfile` دست‌نخورده می‌مانند برای بیلد جداگانه/تولید.)
 
 | متغیر | مقدار |
 |---|---|
 | `DEMO_MODE` | `1` |
-| `HOST` | `0.0.0.0` |
-| `PORT` | `8080` |
-| `FILES_ROOT` | `/data/files` |
-| `BACKUP_ROOT` | `/data/backup` |
-| `UPLOAD_TMP` | `/data/uploads` |
-| `MAX_UPLOAD_BYTES` | `26214400` (۲۵ مگابایت) |
-| `LMS_URL` | `https://darsjo.qqsp.ir` |
-| `ADMIN_PASSWORD` | `Admin@1405pass` |
-| `ADMIN_USERNAME` | `admin` |
+| `INTERNAL_API_URL` | `http://${{api.RAILWAY_PRIVATE_DOMAIN}}:8000` |
+| `PORT` | `3000` |
+| `HOSTNAME` | `0.0.0.0` (لازم نیست؛ در حالت دمو داخل اسکریپت ست می‌شود، گذاشتنش ضرری ندارد) |
 
-- در حالت دمو اگر `DATABASE_URL` (یا `PGHOST`) نداده باشی، خود کانتینر یک PostgreSQL موقت داخل `/data/pgdata` بالا می‌آورد (`portal/docker-entrypoint.sh`) و بعد `seed_demo.js` را اجرا می‌کند. دیتابیس هر دیپلوی با فایل‌سیستم تازه از نو ساخته می‌شود؛ پس به سرویس Database در Railway نیازی نیست.
-- اگر بعداً `DATABASE_URL` خارجی بدهی، همان استفاده می‌شود و Postgres داخلی روشن نمی‌شود.
-- `seed_demo.js` جدول‌ها را خالی می‌کند و حساب‌های `admin` (`Admin@1405pass`) و `teacher1..4` (`Teacher@1405`) را با همان رمزهای LMS می‌سازد، برای هر معلم فایل‌های نمونه (PDF/PNG/TXT) در پوشه‌ها می‌نویسد و چند جلسهٔ ضبط‌شدهٔ نمونه در تب «جلسات و ضبط‌ها» می‌گذارد. بعد `server.js` روی `$PORT` گوش می‌دهد.
-- اگر Railway در ساخت سرویس Database خطای «Failed to deploy PostgreSQL» داد، مهم نیست؛ این سرویس `files` به آن نیاز ندارد و دیتابیسش را خودش داخل کانتینر بالا می‌آورد.
+- پورت داخلی `api` همان `PORT=8000` سرویس `api` است؛ اگر عوضش کردی، `INTERNAL_API_URL` را هم با همان پورت بگذار. اسم سرویس `api` در داشبورد اگر چیز دیگری است (مثلاً `darsjo`)، همان اسم را در `${{...}}` بگذار.
+- `INTERNAL_API_URL` هنگام **بیلد** هم لازم است، چون مقصد rewrite مسیر `/api/*` در بیلد Next ثبت می‌شود؛ `Dockerfile.web` این متغیر را به‌صورت `ARG` می‌گیرد و Railway متغیرهای سرویس را به بیلد پاس می‌دهد. بعد از عوض‌کردن این متغیر باید دوباره دیپلوی کنی.
+- Healthcheck در `railway.json` ریشه روی `/login` تنظیم شده است.
+- در Settings → Networking یک دامنهٔ عمومی بگیر (موقتاً `*.up.railway.app`) تا ورکرهای Cloudflare به آن اشاره کنند.
+- بیلد اول چند دقیقه طول می‌کشد (Next.js build + نصب PostgreSQL و وابستگی‌های `portal`). در لاگ استارت باید ببینی: `[seed_demo] ok: 5 accounts ...`، بعد `[darsjo-portal] listening on 127.0.0.1:8090`، بعد `[web-demo] listening on 0.0.0.0:3000` (یا پورت تنظیم‌شده).
+- اگر `DEMO_MODE=1` نباشد، همین ایمیج رفتار قبلی را دارد و فقط Next.js را اجرا می‌کند (بدون پنل فایل و پروکسی).
+
+### سامانهٔ فایل داخل همین کانتینر
+
+- کد واقعی Node.js (`portal/`) با همان UI و امکانات اصلی (پوشه‌ها، جستجو، آپلود، رسانه‌ها، جلسات و ضبط‌ها، کاربران، نمای کلی) اجرا می‌شود، ولی روی PostgreSQL موقت داخل `/data/pgdata` و با دادهٔ ساختگی.
+- در حالت دمو اگر `DATABASE_URL` (یا `PGHOST`) نداده باشی، `deploy/web-entrypoint.sh` اول Postgres موقت را بالا می‌آورد، بعد `portal/seed_demo.js` جدول‌ها را ریست و حساب‌های `admin` (`Admin@1405pass`) و `teacher1..4` (`Teacher@1405`) را با همان رمزهای LMS می‌سازد، برای هر معلم فایل‌های نمونه (PDF/PNG/TXT) در پوشه‌ها می‌نویسد و چند جلسهٔ ضبط‌شدهٔ نمونه در تب «جلسات و ضبط‌ها» می‌گذارد. سپس پنل و Next بالا می‌آیند.
+- دیتابیس هر دیپلوی با فایل‌سیستم تازه از نو ساخته می‌شود؛ پس به سرویس Database در Railway نیازی نیست.
 - با `DEMO_MODE=1` کد امنیتی ورود لازم نیست، صفحهٔ ورود دکمه‌های «ورود سریع» مدیر و معلم را نشان می‌دهد و پشتیبان‌گیری غیرفعال است. آپلود فایل واقعاً کار می‌کند ولی فایل‌ها روی فایل‌سیستم موقت کانتینر هستند و تا دیپلوی بعدی می‌مانند (سقف ۲۵ مگابایت).
-- در Settings → Networking برای `files` هم یک دامنهٔ عمومی بگیر (موقتاً `*.up.railway.app`).
-- Healthcheck در `railway.json` روی `/api/health` است.
+- اگر کسی `files.darsjo.qqsp.ir` را باز کند، ورکر Cloudflare هدر `x-darsjo-files: 1` را اضافه می‌کند و پروکسی درخواست را به پنل فایل می‌فرستد؛ بقیهٔ درخواست‌ها به Next می‌روند.
 
-## ۴. دامنه‌ها (Cloudflare)
+## ۳. دامنه‌ها (Cloudflare)
 
-دو ورکر Cloudflare، یکی برای دامنهٔ اصلی و یکی برای سامانهٔ فایل:
+ورکر `darsjo` برای دامنهٔ اصلی دست‌نخورده می‌ماند (به دامنهٔ Railway سرویس `web` اشاره می‌کند):
 
 ```js
 // ورکر darsjo — برای darsjo.qqsp.ir
@@ -91,28 +76,32 @@ export default {
 }
 ```
 
+یک ورکر **جدید** (مثلاً `files-darsjo`) بساز که به همان دامنهٔ Railway سرویس `web` اشاره کند ولی هدر `x-darsjo-files: 1` را اضافه کند:
+
 ```js
 // ورکر files-darsjo — برای files.darsjo.qqsp.ir
 export default {
   fetch(request) {
     const url = new URL(request.url);
-    url.hostname = "<دامنهٔ-railway-سرویس-files>.up.railway.app";
-    return fetch(new Request(url, request));
+    url.hostname = "<دامنهٔ-railway-سرویس-web>.up.railway.app";
+    const proxied = new Request(url, request);
+    proxied.headers.set("x-darsjo-files", "1");
+    return fetch(proxied);
   }
 }
 ```
 
-برای هر ورکر در Cloudflare: **Settings → Domains & Routes → Add → Custom Domain** و ثبت دامنه (`darsjo.qqsp.ir` و `files.darsjo.qqsp.ir`). رکورد DNS و SSL خودکار ساخته می‌شود.
+برای این ورکر جدید در Cloudflare: **Settings → Domains & Routes → Add → Custom Domain** و ثبت دامنهٔ `files.darsjo.qqsp.ir`. رکورد DNS و SSL خودکار ساخته می‌شود. (هر دو دامنه به یک سرویس Railway اشاره می‌کنند؛ فقط این هدر تعیین می‌کند درخواست به پنل فایل برود یا به LMS.)
 
-> اگر سرویس `files` را حذف کردی، `FILES_PUBLIC_URL` سرویس `api` را هم بردار تا دکمه‌های پنل فایل به مسیر نمونهٔ `/demo/files` برگردند.
+> اگر بعداً سرویس `files` جداگانه ساختی (پلن اجازه داد)، `portal/Dockerfile` و `portal/railway.json` آماده‌اند؛ فقط ورکر `files-darsjo` را به دامنهٔ آن سرویس عوض کن (هدر `x-darsjo-files` دیگر لازم نیست).
 
-## ۵. هزینه و خواب
+## ۴. هزینه و خواب
 
-- روی `web`، `api` و `files` گزینهٔ Serverless (Settings → Deploy) را روشن کن تا بعد از بی‌کاری بخوابند.
-- سقف رم هر سرویس را محدود کن (مثلاً ۴۰۰MB) و در اکانت یک Usage Limit بگذار.
-- چون Postgres داخل خود کانتینر `files` اجرا می‌شود، سرویس دیتابیس جداگانه‌ای در قبض نیست؛ فقط سه سرویس را داری.
+- روی هر دو سرویس `web` و `api` گزینهٔ Serverless (Settings → Deploy) را روشن کن تا بعد از بی‌کاری بخوابند.
+- سقف رم هر سرویس را محدود کن (مثلاً ۵۰۰MB برای `web` چون Postgres و Next و پنل با هم هستند) و در اکانت یک Usage Limit بگذار.
+- فقط دو سرویس داری و سرویس Database جداگانه‌ای در قبض نیست.
 
-## ۶. در حالت نمایشی چه چیزی شبیه‌سازی یا ساده‌سازی می‌شود
+## ۵. در حالت نمایشی چه چیزی شبیه‌سازی یا ساده‌سازی می‌شود
 
 ### LMS (`api` + `web`)
 
@@ -123,15 +112,13 @@ export default {
 - صفحهٔ ورود پازل امنیتی نمی‌خواهد و دکمهٔ ورود سریع با حساب‌های نمونه (`admin / Admin@1405pass` و `teacher1 / Teacher@1405`) را نشان می‌دهد.
 - نوار پایین صفحه لینک «اتاق کلاس نمونه» و «سامانهٔ فایل» را دارد.
 
-### سامانهٔ فایل (`files`)
+### سامانهٔ فایل (`portal` داخل `web`)
 
-- سرویس واقعی Node.js با همان UI و امکانات اصلی (پوشه‌ها، جستجو، آپلود، رسانه‌ها، جلسات و ضبط‌ها، کاربران، نمای کلی) اجرا می‌شود، ولی روی Postgres موقت داخل کانتینر خودش و با دادهٔ ساختگی.
-- کد امنیتی ورود در دمو لازم نیست؛ دکمه‌های ورود سریع `admin` و `teacher1` بالای فرم هستند.
-- فایل‌های هر معلم و جلسات نمونه در هر استارت دوباره ساخته می‌شوند؛ آپلود بازدیدکننده‌ها فقط تا دیپلوی بعدی می‌ماند (سقف ۲۵ مگابایت).
+- کد واقعی پنل با Postgres موقت و دادهٔ ساختگی در همان کانتینر `web` اجرا می‌شود.
+- اگر `FILES_PUBLIC_URL` سرویس `api` تنظیم نشده باشد، فرانت‌اند به‌جای پنل واقعی صفحهٔ شبیه‌سازی‌شدهٔ `/demo/files` را نشان می‌دهد.
 - FTP و پشتیبان‌گیری در دمو نیستند (دکمهٔ پشتیبان‌گیری پیام «در نسخهٔ نمایشی فعال نیست» می‌دهد).
-- اگر `FILES_PUBLIC_URL` تنظیم نشده باشد، فرانت‌اند به‌جای پنل واقعی صفحهٔ شبیه‌سازی‌شدهٔ `/demo/files` را نشان می‌دهد.
 
-## ۷. اجرای محلی نسخهٔ نمایشی
+## ۶. اجرای محلی نسخهٔ نمایشی
 
 ```bash
 # ترمینال ۱ — بک‌اند LMS
@@ -165,10 +152,12 @@ DEMO_MODE=1 FILES_ROOT=/tmp/darsjo-files-portal HOST=127.0.0.1 PORT=8090 \
 
 سپس `http://localhost:3000/login` را باز کن؛ برای دیدن پنل فایل محلی `http://127.0.0.1:8090` است.
 
-## ۸. رفع اشکال
+## ۷. رفع اشکال
 
-- **«Railpack could not determine how to build the app» یا «Script start.sh not found»:** یعنی سرویس از ریشهٔ ریپو بیلد شده و Root Directory تنظیم نشده. Settings → Source → Root Directory را روی `/backend`، `/frontend` یا `/portal` بگذار؛ وجود `railway.json` در همان پوشه بیلدر Dockerfile را اجباری می‌کند.
+- **«Railpack could not determine how to build the app» یا «Script start.sh not found»:** یعنی Root Directory درست نیست. `api` باید `backend` باشد و `web` باید خالی (ریشهٔ ریپو) باشد؛ فایل‌های `railway.json` بیلدر Dockerfile را اجباری می‌کنند.
 - **Build succeeded ولی صفحه ۵۰۲ یا خطای اتصال به API:** مقدار `INTERNAL_API_URL` را چک کن؛ باید `http://${{api.RAILWAY_PRIVATE_DOMAIN}}:8000` باشد و سرویس `api` هم روی همان پورت گوش بدهد. بعد از اصلاح متغیر، سرویس `web` را دوباره دیپلوی کن تا بیلد با آدرس جدید انجام شود.
 - **همهٔ `/api/*` خطای `400 Bad Request` می‌دهند (و پازل امنیتی صفحهٔ ورود خطا می‌گیرد):** یعنی Host داخلی API در `DJANGO_ALLOWED_HOSTS` نیست. مقدار آن باید هر سه را داشته باشد: `darsjo.qqsp.ir,.up.railway.app,.railway.internal`. بعد از ذخیره صبر کن تا سرویس `api` دوباره دیپلوی شود.
 - **ورود با خطای CSRF (۴۰۳):** دامنه‌ای که در مرورگر باز کرده‌ای باید در `DJANGO_CSRF_TRUSTED_ORIGINS` باشد (مثلاً `https://darsjo.qqsp.ir` یا `https://*.up.railway.app`).
-- **سرویس `files` بالا نمی‌آید:** لاگ استارت باید `[seed_demo] ok` و بعد `[darsjo-portal] listening on 0.0.0.0:8080` را نشان بدهد. اگر `DATABASE_URL` خارجی داده‌ای، آن را بردار تا Postgres داخلی کانتینر بالا بیاید؛ در صورت خطای Postgres داخلی، محتوای `/tmp/darsjo-pg.log` در لاگ چاپ می‌شود.
+- **`files.darsjo.qqsp.ir` صفحهٔ LMS را نشان می‌دهد یا ۴۰۴ می‌دهد:** ورکر `files-darsjo` باید هدر `x-darsjo-files: 1` را اضافه کند و به دامنهٔ Railway سرویس `web` اشاره کند؛ و در سرویس `web` باید `DEMO_MODE=1` باشد.
+- **سرویس `web` بالا نمی‌آید:** لاگ استارت را ببین؛ اگر Postgres موقت خطا داد محتوای `/tmp/darsjo-pg.log` در همان لاگ چاپ می‌شود. اگر `DATABASE_URL` خارجی داده‌ای، برش دار تا Postgres داخلی کانتینر بالا بیاید. برای دیدن خطای بیلد/اجرا، تب Deployments → View logs → Build/Deploy logs.
+- **با `files.darsjo.qqsp.ir` صفحهٔ ورود پنل می‌آید ولی ورود کار نمی‌کند:** مطمئن شو در مرورگر همان دامنهٔ `https://files.darsjo.qqsp.ir` باز است (نه دامنهٔ Railway) و کوکی‌ها مسدود نیستند.
