@@ -1,6 +1,7 @@
 "use client";
 
 import { motion } from "framer-motion";
+import { useEffect, useState } from "react";
 import {
   ArrowLeft,
   ChalkboardTeacher,
@@ -415,7 +416,23 @@ function MiniScene({ kind, tone }: { kind: SceneKind; tone: string }) {
 export default function HelpPage() {
   const { data: session, loading } = useAsync<SessionInfo>(() => apiGet("/auth/me"));
   const role: Role = session?.user.role || "student";
-  const tasks = tasksByRole[role];
+  const [demo, setDemo] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    fetch("/api/health/", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((body) => {
+        if (alive && body && body.demo) setDemo(true);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
+  // The file panel is a separate service and is not part of the demo.
+  const tasks = (tasksByRole[role] || []).filter(
+    (task) => !(demo && task.href?.startsWith("http")),
+  );
 
   return (
     <div>

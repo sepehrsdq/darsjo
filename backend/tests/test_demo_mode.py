@@ -109,6 +109,13 @@ class DemoClassFlowTests(TestCase):
         self.assertEqual(guest["recordings"][0]["downloadUrl"], "")
 
     @override_settings(DEMO_MODE=True)
+    def test_lesson_does_not_link_to_the_file_panel_in_the_demo(self):
+        self.client.force_login(self.teacher)
+        body = self.client.get(f"/api/offerings/{self.offering.pk}").json()
+        self.assertEqual(body["filesUrl"], "")
+        self.assertEqual(body["meetingsUrl"], "")
+
+    @override_settings(DEMO_MODE=True)
     def test_health_endpoint_announces_the_demo(self):
         body = self.client.get("/api/health/").json()
         self.assertTrue(body["ok"])

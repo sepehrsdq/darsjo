@@ -97,6 +97,8 @@ class OfferingSerializer(serializers.ModelSerializer):
         per-lesson folder, the link opens their home folder instead of an empty
         path.
         """
+        if settings.DEMO_MODE:
+            return ""
         base = str(getattr(settings, "FILES_PUBLIC_URL", "") or "").rstrip("/")
         if not base:
             return ""
